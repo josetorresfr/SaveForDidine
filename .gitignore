@@ -1,3 +1,9 @@
 # Claude Code / Claude desktop local files
 .claude/
 CLAUDE.local.md
+
+# Android signing keys and their passwords
+*.jks
+*.keystore
+*.p12
+keystore.properties
