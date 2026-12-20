@@ -6,7 +6,7 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
-> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
+> **Status:** version 1, ready on the development side. It now needs a trial on Didine's phone and the first signed APK ([where it stands](specifications/rollout-plan-progess.md#the-13-acceptance-points)). The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
 
 ## Why
 
@@ -18,7 +18,7 @@ SaveForDidine gives them a proper home, and saving stays as quick as sharing a m
 
 <br clear="right">
 
-## What it will do
+## What it does
 
 - **Save** a link or an image from the Android share menu, even without a network
 - **Find and open** saved items on the phone or on the website
@@ -27,7 +27,7 @@ SaveForDidine gives them a proper home, and saving stays as quick as sharing a m
 - **Keep it private:** each person has their own account and library
 - **Speak French and English**
 
-## How it will be delivered
+## How it is delivered
 
 | Part | Delivery |
 |---|---|
@@ -51,7 +51,9 @@ A PowerShell script installs and updates an Ubuntu server from a Windows PC, ove
 - [Installation guide](deploy/README.md)
 - [Functional specification](specifications/functional-specification.md)
 - [Technical design](specifications/technical-design.md)
-- [Rollout plan](specifications/rollout-plan.md)
+- [Rollout plan](specifications/rollout-plan.md) and [progress](specifications/rollout-plan-progess.md)
+- [Design review](specifications/design-review.md)
+- [Android application](android/README.md)
 - [Initial request](initial_prompt.md)
 
 <p align="center">

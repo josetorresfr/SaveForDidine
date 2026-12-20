@@ -51,7 +51,7 @@ function SearchBox() {
   return (
     <form
       role="search"
-      className="relative order-last w-full md:order-none md:mx-auto md:max-w-md md:grow"
+      className="relative order-last w-full md:order-none md:mx-auto md:max-w-md md:min-w-0 md:flex-1"
       onSubmit={(e) => {
         e.preventDefault();
         search(typed, 0);
@@ -79,7 +79,7 @@ function Header({ onAdd }: { onAdd: () => void }) {
         {t("skip")}
       </a>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 py-2 md:flex-nowrap md:px-5">
-        <Link to="/" className={`mr-auto flex items-center gap-2.5 rounded-control text-lg font-semibold ${focus}`}>
+        <Link to="/" className={`mr-auto flex shrink-0 items-center gap-2.5 rounded-control md:pr-3 text-lg font-semibold ${focus}`}>
           <img src={icon} alt="" width={40} height={40} className="rounded-full" />
           <span className="max-[24rem]:sr-only">SaveForDidine</span>
         </Link>

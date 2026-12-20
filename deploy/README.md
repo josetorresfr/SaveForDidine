@@ -34,6 +34,13 @@ The script runs on a Windows PC and works on the server over SSH.
   the Ubuntu server. The script never asks for a password
 - On the server, `root` or an account of the `docker` group
 
+On a new Ubuntu server, Docker's own script installs Docker and Compose; Python 3 is already there:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker ubuntu    # then sign in again, so that the group applies
+```
+
 ### SSH keys
 
 In PowerShell, on the PC:

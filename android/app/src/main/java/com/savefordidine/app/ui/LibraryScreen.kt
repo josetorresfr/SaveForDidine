@@ -592,7 +592,8 @@ private fun ItemCard(
         Look.TURQUOISE -> Surface(Modifier.fillMaxWidth(), shape = shape, color = Color.White, border = outline) {
             Column(click) {
                 picture(Modifier.fillMaxWidth().height(128.dp))
-                words(Modifier.padding(start = 12.dp).height(88.dp))
+                // a minimum only: larger text makes the card taller instead of cutting it
+                words(Modifier.padding(start = 12.dp).heightIn(min = 88.dp))
             }
         }
         Look.ALBUM -> Surface(

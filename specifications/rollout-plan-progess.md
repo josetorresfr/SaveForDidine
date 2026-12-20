@@ -20,9 +20,9 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
 | 6. Previews and updates | Built | 2026-12-20 | The first signed release, and Didine installing an update herself |
 | 7. MCP and OAuth | Built | 2026-12-20 | Connecting a real assistant to the deployed server |
-| 8. Acceptance | To do | | |
+| 8. Acceptance | Built | 2026-12-20 | The points only José and Didine can check: real phone, signed APK, deployed server |
 
-**Next:** finish trials A and B on a real phone (steps below), back up the signing key, and merge [the pull request](https://github.com/josetorresfr/SaveForDidine/pull/1).
+**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone, the first signed APK, then the deployment of version 1. The pull request for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) is still open; lots 2 to 8 are on the branch `lots-2-to-8`, not pushed yet.
 
 ## Lot 0: decisions and tools
 
@@ -208,21 +208,72 @@ Checked on the development server: a Wikipedia link saved from the phone got its
 
 To turn it on in production and connect Claude: [deployment guide](../deploy/README.md#search-by-an-ai-assistant). The GitHub checks turn it on, so that its end-to-end checks run.
 
+## Lot 8: acceptance
+
+| Work | State | Notes |
+|---|---|---|
+| Design review and its major findings | Done | [Design review](design-review.md): 2 P1 and 1 P2 found and fixed, 3 P3 kept on purpose |
+| Installation on a clean Ubuntu machine, following the documentation alone | Done, in a container | See below. It found a real gap, fixed |
+| Restoring a backup on that machine | Done | Account, group, item and image file all came back; the image is identical |
+| The 13 acceptance points | 9 met, 4 need José or Didine | Table below |
+| Final README and installation guide | Done | The guide now says how to install Docker on a new server |
+
+### The clean Ubuntu machine
+
+Ubuntu 24.04 with nothing on it, in a privileged container on the PC, with Docker installed by Docker's own script as
+the guide now says. The steps of `deploy.ps1` ran by hand inside it, with the same commands and the same file list, then
+`backup.sh` and `restore.sh` exactly as the guide gives them.
+
+**Found and fixed:**
+
+- `deploy.ps1 -Build` did not send the `apk` folder, which the API image has needed since lot 6: the build failed on
+  any new server. The script now sends it
+- In `.env.example`, the value of `AI_REDIRECT_URIS` holds a space and was not quoted: reading `.env` from a shell
+  failed. It is quoted now
+
+**How it differs from a real server:** no SSH and no DNS name, so `deploy.ps1` itself did not run, only its commands;
+the site was reached on its local port as a reverse proxy would, so Caddy and the HTTPS certificate were not part of
+the test. Both were already checked on the real server in lot 1.
+
+### The 13 acceptance points
+
+From [section 10 of the specification](functional-specification.md#10-version-1-acceptance).
+
+| # | Point | State | Proof, or what is left |
+|---|---|---|---|
+| 1 | Link and image saved through the share menu | Met on the emulator | Lot 4. Trial A on a real phone is still José's |
+| 2 | Saved in airplane mode, sent once after reconnection | Met on the emulator | Lot 4, with a restart in the middle; unit tests for the queue |
+| 3 | Saved over the mobile network, seen on the PC | **José** | Needs a real phone on the mobile network and the deployed server |
+| 4 | Group created, filled, renamed, deleted, no item lost | Met | End-to-end tests; lot 5 on the emulator |
+| 5 | Deleted on one side, gone on the other | Met | Lot 5 on the emulator, in both directions |
+| 6 | Clean Ubuntu, documentation alone | Met, in a container | Above |
+| 7 | A backup restored | Met | Above |
+| 8 | Nothing without signing in, or from another account | Met | Server tests and end-to-end tests, the phone's, the website's and the assistant's tokens included |
+| 9 | Every screen and message in French and English | Met | A test compares the two languages of the website; Android lint refuses a missing translation |
+| 10 | The APK installs on Didine's phone, and a later one over it | **José and Didine** | Needs the APK signed with José's key |
+| 11 | The APK in the repository, and no secret | **Half met** | No secret in the history or the tracked files. The signed APK is still to be published, by José with `apk/publish.py` |
+| 12 | Design review done, major findings fixed | Met | [Design review](design-review.md) |
+| 13 | An AI assistant connects with OAuth and finds only its person's items | Met in tests | The official MCP client against the real Keycloak. Connecting Claude needs the deployed server |
+
+**Finished when** the 13 points are met: version 1 is ready on the development side, and waits for points 3, 10 and
+11, then the deployment.
+
 ## Last checks
 
-Run on 2026-12-20, on the development PC unless stated otherwise.
+Run on 2026-12-20, on the development PC unless stated otherwise. The Android checks ran again after the lot 8 fix: 35 passed, no lint error.
 
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
-| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on |
+| Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
+| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on; run again after the lot 8 fixes |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
 | Android unit tests and lint | 35 passed, no lint error |
 | Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
-| Secret scan | No leak in the files or the history |
+| Secret scan | No leak in the history or the tracked files. The only finding is the PC's own `deploy/.env`, which git ignores |
 
 The 15 checks skipped on the PC need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions runs all of them.
 
@@ -247,3 +298,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 5: the Android application offers the functions of the website, in both languages and the three themes |
 | 2026-12-20 | Lot 6: link previews, the download page and the new-version notice |
 | 2026-12-20 | Lot 7: search by an AI assistant through MCP, off by default |
+| 2026-12-20 | Lot 8: design review, installation and restore on a clean Ubuntu, the 13 acceptance points. Two installation gaps found and fixed |
