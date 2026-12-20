@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     keycloak_url: str
     account_client_id: str = "savefordidine-account"
     account_client_secret: SecretStr
+    #: images and thumbnails
+    data_dir: Path = Path("/data")
 
 
 @lru_cache
