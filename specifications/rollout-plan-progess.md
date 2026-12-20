@@ -15,7 +15,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 0. Decisions and tools | In progress | | Signing key backup, application id |
 | 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
 | 2. Look and feel | Built | 2026-12-20 | `DESIGN.md` to be read and approved by José |
-| 3. Library on the web | To do | | |
+| 3. Library on the web | Built | 2026-12-20 | José's trial on test data, nightly backup on the server |
 | 4. Saving from Android | To do | | |
 | 5. Full Android application | To do | | |
 | 6. Previews and updates | To do | | |
@@ -118,6 +118,26 @@ Known limit, for lot 4: after signing out, the browser may still remember the pe
 - [ ] `DESIGN.md` is approved by José
 - [x] text contrast meets WCAG 2.2 AA: a test computes it for the three themes
 
+## Lot 3: library on the web
+
+| Work | State | Notes |
+|---|---|---|
+| Items: API, list, filters, search, detail, editing | Done | |
+| Opening links and images | Done | Images open on the whole screen, with zoom |
+| Adding a link or images from the website | Done | Several images at once |
+| Duplicates | Done | Found again, or brought back from the Trash |
+| Groups | Done | |
+| Deletion and Trash | Done | With "Undo" after a deletion |
+| Worker | Done | Cleans the Trash after 30 days, and the files |
+| Backup and restore scripts | Done | Not installed on the server yet, and no destination on another machine (T3) |
+
+**Finished when:**
+
+- [ ] José uses the website for real sorting on test data
+- [x] one account can never see another account's items, as proven by tests
+- [x] the library stays fluid with 10,000 generated items: answers in less than 50 ms, 60 images per second while scrolling, on the development PC
+- [ ] a backup has been restored on another machine. Done in a second, separate installation on the same PC: accounts, links and images intact
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -125,8 +145,9 @@ Run on 2026-12-20, on the development PC unless stated otherwise.
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
-| Server tests, style and format | 31 passed |
-| Website tests, style and types | 9 passed |
+| Server tests, style and format | 95 passed |
+| Website tests, style and types | 12 passed |
+| Website in a real browser, three sizes and three themes, accessibility included | 10 passed |
 | End-to-end checks on the running stack | 17 passed, 15 skipped |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
 | Android unit tests and lint | 9 passed, no lint error |
@@ -152,3 +173,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | First sign-in from the Android application to the deployed server, on an emulator |
 | 2026-12-20 | Pull request opened for lots 0 and 1. First run of the GitHub checks: all five passed |
 | 2026-12-20 | Lot 2: three themes with a choice on "My account", `DESIGN.md`, sign-in page with Didine's portrait |
+| 2026-12-20 | Lot 3: library on the website, worker, backup and restore. Search words are kept out of the server logs |

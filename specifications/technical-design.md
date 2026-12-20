@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.7 |
+| Version | 0.8 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
 | Based on | [Functional specification](functional-specification.md) 0.13 |
@@ -214,14 +214,15 @@ When Didine uses an assistant, the results it requests leave the server and reac
 
 | Table | Main columns |
 |---|---|
-| `users` | id, Keycloak `sub` (unique), language, theme, library revision |
-| `groups` | id, user, name, normalised name, position, revision |
-| `items` | id, user, type, group (nullable), title, note, created, changed, deleted (nullable), revision |
-| `item_urls` | item, original address, normalised address, preview status, preview file |
-| `item_images` | item, file, thumbnail, MIME type, size, width, height |
+| `users` | id, Keycloak `sub` (unique), language, theme, library revision, last forgotten removal |
+| `groups` | id, user, name, normalised name, search text, position, revision |
+| `items` | id, user, type, group (nullable), title, note, search text, created, changed, deleted (nullable), revision |
+| `item_urls` | item, user, original address, hash of the normalised address; preview state, attempts and next attempt (lot 6) |
+| `item_images` | item, MIME type, size, width, height. The files carry the id of the item |
 | `removals` | user, kind, id, revision, removed at |
-| `jobs` | kind, item, attempts, next attempt, state |
-| `settings` | library epoch |
+| `library` | library epoch |
+
+There is no job queue: the worker finds its work in the rows themselves, so nothing can be lost between the two.
 
 Rules:
 
@@ -229,9 +230,9 @@ Rules:
 - **One group at most** (GROUP-3) follows from the single `group` column.
 - **Group names** are unique per user on the normalised name, which ignores case and surrounding spaces (GROUP-5).
 - **Deleting a group** clears the group of its items in the same transaction (GROUP-4).
-- **Deleting an item** fills `deleted`. Permanent removal deletes the row and files and records the id in `removals`.
+- **Deleting an item** fills `deleted`. Permanent removal deletes the row and records the id in `removals`. The worker then deletes the files that no longer belong to an item.
 - **New item types** get their own detail table; existing rows do not change. A phone that does not know a type shows a generic card inviting the user to update.
-- **Search** uses PostgreSQL full-text and similarity indexes over title, address and note, ignoring accents and case, combined with group names.
+- **Search** finds items that contain every word typed, or part of it, in the title, address, note or group name. Each item keeps these texts without accents or capitals in one column, with a trigram index. The phone applies the same rule to its own copy.
 - **Revisions** are assigned while the user's row is locked, so changes become visible in the same order as their numbers and no phone can miss one.
 
 ## 7. Saving
@@ -328,14 +329,15 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | `GET /server` | Public. Confirms a SaveForDidine server and gives the Keycloak address |
 | `GET /me`, `PATCH /me` | Signed-in person, preferred language and theme |
 | `GET /items` | List, filter and search, by page |
-| `PUT /items/{id}` | Create a URL or image item; safe to repeat |
-| `PATCH /items/{id}` | Change title, note or group |
+| `PUT /items/{id}` | Save a link; safe to repeat. The answer says whether it is new, already there or back from the Trash |
+| `PUT /items/{id}/image` | Save an image: the body of the request is the file itself; safe to repeat |
+| `GET /items/{id}`, `PATCH /items/{id}` | Read one; change title, note or group |
 | `POST /items/batch` | Move, delete or restore several items |
 | `GET /items/{id}/image`, `/thumbnail` | Image files, for their owner only |
 | `DELETE /trash` | Empty the Trash |
 | `GET /groups`, `POST /groups`, `PATCH` and `DELETE /groups/{id}` | Groups, with item counts |
 | `PUT /groups/order` | Reorder groups |
-| `GET /changes` | Synchronisation |
+| `GET /changes` | Synchronisation, 500 changes at a time |
 | `GET /app/version`, `GET /app/apk` | Current version and APK download, after signing in |
 
 Signing in, signing out and passwords are handled by Keycloak and oauth2-proxy, so they are not in this list.
@@ -433,10 +435,10 @@ Database migrations run at start-up, after an automatic copy of the database.
 
 ### 13.3 Backup
 
-- A nightly script dumps both databases, then copies the images, and keeps 14 days. Permanent removals are paused while it runs.
+- A nightly script, `backup.sh`, dumps both databases, then copies the images, and keeps the last 14. Images never change: each is stored once for all the backups. Permanent removals are paused while it runs.
 - The Keycloak database is essential: without it, accounts get new identifiers and no longer match their libraries.
 - Backups must also be copied **to another machine**: a backup on the same disk does not protect against losing that disk. `.env` is kept separately, in a password manager.
-- The restore script checks the archive, puts both databases and the images back, and changes the library epoch.
+- The restore script, `restore.sh`, checks everything before touching anything, puts both databases and the images back, and changes the library epoch.
 - Anything saved after the last backup is lost in a restore.
 
 ### 13.4 Scheduled jobs
@@ -445,6 +447,7 @@ Database migrations run at start-up, after an automatic copy of the database.
 |---|---|
 | Permanent removal of items deleted 30 days ago | Daily |
 | Cleaning of old removal records | Daily |
+| Deletion of files without an item | Every 10 minutes |
 | Link previews | Continuous |
 
 ## 14. Tests and build order

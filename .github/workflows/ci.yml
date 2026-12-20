@@ -70,6 +70,7 @@ jobs:
       - run: |
           python3 -m venv /tmp/e2e
           /tmp/e2e/bin/pip install -q -r tests/e2e/requirements.txt
+          /tmp/e2e/bin/playwright install --with-deps chromium
           COOKIE_REFRESH=20 /tmp/e2e/bin/pytest tests/e2e -q
       - if: failure()
         run: docker compose logs --tail 200

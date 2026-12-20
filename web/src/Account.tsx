@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { changePassword, getAccount, saveNames, type Account, type Me } from "./api";
 import { Preferences } from "./Preferences";
-import { card, Field, link, primary, Problem } from "./ui";
+import { card, Field, link, primary, Problem, secondary } from "./ui";
 
 const form = `flex flex-col items-start gap-4 ${card}`;
 
@@ -117,6 +117,10 @@ export function AccountPage({ me }: { me: Me }) {
           <Password account={account.data} />
         </>
       )}
+      {/* on a phone the top of the page has no room for it */}
+      <a href="/oauth2/sign_out?rd=/" className={`self-start md:hidden ${secondary}`}>
+        {t("signOut")}
+      </a>
     </main>
   );
 }

@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/webapi/v1${path}`, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string } | null;
@@ -35,7 +35,7 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
-const send = <T>(method: string, path: string, body: unknown) =>
+export const send = <T>(method: string, path: string, body: unknown) =>
   request<T>(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const savePreferences = (change: { language?: Language; theme?: Theme }) => send<Me>("PATCH", "/me", change);

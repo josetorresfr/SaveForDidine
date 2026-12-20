@@ -5,36 +5,20 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
-from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from .accounts import Accounts, get_accounts
-from .auth import current_claims
-from .db import User, get_session
+from .db import User
+from .deps import Claims, CurrentUser, Db
 from .errors import ApiError
+from .library_api import router as library_router
 from .settings import Settings, get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1")
-Db = Annotated[Session, Depends(get_session, scope="function")]
-
-
-def current_user(db: Db, claims: dict = Depends(current_claims)) -> User:
-    """The signed-in person; their row is created the first time they come."""
-    query = select(User).where(User.sub == claims["sub"])
-    user = db.scalar(query)
-    if user is None:
-        db.execute(insert(User).values(sub=claims["sub"]).on_conflict_do_nothing(index_elements=["sub"]))
-        user = db.scalars(query).one()
-    return user
-
-
-CurrentUser = Annotated[User, Depends(current_user)]
-Claims = Annotated[dict, Depends(current_claims)]
+router = APIRouter()
 AccountService = Annotated[Accounts, Depends(get_accounts)]
 
 
@@ -149,5 +133,6 @@ def create_app() -> FastAPI:
     app = FastAPI(title="SaveForDidine", openapi_url="/api/openapi.json", docs_url=None, redoc_url=None)
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
-    app.include_router(router)
+    app.include_router(router, prefix="/api/v1")
+    app.include_router(library_router, prefix="/api/v1")
     return app

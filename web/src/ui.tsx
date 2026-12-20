@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useId, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 
@@ -13,13 +13,14 @@ export const field = `min-h-11 w-full rounded-control border border-muted bg-sur
 export const card = "rounded-card bg-surface p-6 shadow-sm";
 
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<"input">) {
-  const hintId = hint && `${input.name}-hint`;
+  const id = useId();
+  const hintId = hint && `${id}-hint`;
   return (
     <div className="flex w-full flex-col gap-1">
-      <label htmlFor={input.name} className="font-medium">
+      <label htmlFor={id} className="font-medium">
         {label}
       </label>
-      <input id={input.name} required aria-describedby={hintId} className={field} {...input} />
+      <input id={id} required aria-describedby={hintId} className={field} {...input} />
       {hint && (
         <p id={hintId} className="text-sm text-muted">
           {hint}

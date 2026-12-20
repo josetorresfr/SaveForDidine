@@ -18,8 +18,15 @@ map $sfd_c0 $sfd_set_c0 { "" ""; default "sfd_session_0=$sfd_c0; Path=/; Max-Age
 map $sfd_c1 $sfd_set_c1 { "" ""; default "sfd_session_1=$sfd_c1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
 map $sfd_c2 $sfd_set_c2 { "" ""; default "sfd_session_2=$sfd_c2; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
 
+# the API already says it for images
+map $upstream_http_cache_control $sfd_cache { "" "private, no-cache"; default ""; }
+
+# $uri and not the whole address: what people search for stays out of the logs
+log_format sfd '$remote_addr [$time_iso8601] $request_method $uri $status $body_bytes_sent $request_time';
+
 server {
     listen 8080;
+    access_log /var/log/nginx/access.log sfd;
     server_tokens off;
     absolute_redirect off;
     root /usr/share/nginx/html;
@@ -42,6 +49,13 @@ server {
     proxy_busy_buffers_size 64k;
 
     include /etc/nginx/security-headers.conf;
+
+    # nginx answers itself when a file is far too big: same code as the API
+    error_page 413 @too_big;
+    location @too_big {
+        default_type application/json;
+        return 413 '{"code":"IMAGE_TOO_BIG"}';
+    }
 
     # --- Website
     location / { try_files $uri /index.html; }
@@ -75,7 +89,7 @@ server {
         add_header Set-Cookie $sfd_set_c0;
         add_header Set-Cookie $sfd_set_c1;
         add_header Set-Cookie $sfd_set_c2;
-        add_header Cache-Control "private, no-cache" always;
+        add_header Cache-Control $sfd_cache always;
         include /etc/nginx/security-headers.conf;
 
         proxy_set_header Host $http_host;

@@ -34,7 +34,7 @@ services:
       oauth2-proxy: { condition: service_started }
       keycloak: { condition: service_healthy }
 
-  api:
+  api: &api
     <<: *hardening
     image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.1.0}
     build: { context: .., dockerfile: server/Dockerfile }
@@ -46,9 +46,22 @@ services:
       ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET}
     read_only: true
     tmpfs: [/tmp]
+    volumes: ["images:/data"]
     networks: [front, data]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Cleaning of the Trash and of the files. The database is prepared by "api", which starts first.
+  worker:
+    <<: *api
+    command: ["python", "-m", "savefordidine.worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/data/worker-alive').st_mtime > 900)"]
+      interval: 60s
+      start_period: 30s
+    networks: [data]
+    depends_on:
+      api: { condition: service_healthy }
 
   # Website sessions: signs in with Keycloak and keeps the tokens in an encrypted cookie.
   oauth2-proxy:
@@ -171,4 +184,5 @@ networks:
 
 volumes:
   postgres: {}
+  images: {}
   caddy: {}

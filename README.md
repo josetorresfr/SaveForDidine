@@ -6,7 +6,7 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
-> **Status:** early development. The server can be installed, with accounts and sign-in only; saving links and images comes later.
+> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The Android application comes next.
 
 ## Why
 
