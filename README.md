@@ -6,7 +6,7 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
-> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The Android application comes next.
+> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](android/README.md) saves links and images, even without a network; the rest of its functions come next.
 
 ## Why
 

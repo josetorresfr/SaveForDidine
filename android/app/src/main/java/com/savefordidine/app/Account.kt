@@ -24,8 +24,6 @@ import net.openid.appauth.connectivity.ConnectionBuilder
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
@@ -34,29 +32,27 @@ import kotlin.coroutines.resumeWithException
 private const val TAG = "Account"
 private const val REDIRECT = "com.savefordidine.app:/oauth2redirect"
 
-enum class Check { OK, UNREACHABLE, REFUSED }
-
 /** What the phone remembers between two starts. [auth] holds the tokens. */
 data class Session(
     val server: String,
+    /** Identifier of the person in Keycloak. */
+    val sub: String,
     val name: String?,
-    val signedInAt: Long,
-    val checkedAt: Long?,
-    val lastCheck: Check,
+    /** Access was withdrawn, or the session has ended: the person must sign in again. */
+    val ended: Boolean,
     val auth: AuthState,
 ) {
+    /** Names the files of this person on this phone. */
+    val key get() = sha256("$server $sub").take(16)
+
     fun toJson(): String = JSONObject()
-        .put("server", server).put("name", name).put("signedInAt", signedInAt).put("checkedAt", checkedAt)
-        .put("lastCheck", lastCheck.name).put("auth", auth.jsonSerialize()).toString()
+        .put("server", server).put("sub", sub).put("name", name).put("ended", ended)
+        .put("auth", auth.jsonSerialize()).toString()
 
     companion object {
         fun fromJson(text: String) = JSONObject(text).run {
             Session(
-                getString("server"),
-                if (has("name")) getString("name") else null,
-                getLong("signedInAt"),
-                if (has("checkedAt")) getLong("checkedAt") else null,
-                Check.valueOf(getString("lastCheck")),
+                getString("server"), getString("sub"), text("name"), getBoolean("ended"),
                 AuthState.jsonDeserialize(getJSONObject("auth")),
             )
         }
@@ -73,14 +69,7 @@ class Account(context: Context) {
     /** Null when nobody is signed in. Read [load] first. */
     val session = MutableStateFlow<Session?>(null)
 
-    private val connections = ConnectionBuilder { uri ->
-        if (!isAllowed(uri.scheme, uri.host)) throw IOException("address refused")
-        (URL(uri.toString()).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            instanceFollowRedirects = false
-        }
-    }
+    private val connections = ConnectionBuilder { connect(it.toString()) }
 
     private val service by lazy {
         AuthorizationService(
@@ -102,15 +91,17 @@ class Account(context: Context) {
 
     /** Checks the address, then prepares the sign-in page to open in the browser. */
     suspend fun signInPage(server: String, language: String): Intent {
-        val (status, info) = withContext(Dispatchers.IO) { get("$server/api/v1/server") }
-        if (status != 200 || info?.optString("product") != "savefordidine") throw NotOurServer()
+        val info = withContext(Dispatchers.IO) { describe(server) }
         val issuer = Uri.parse(info.getString("issuer"))
         val configuration = suspendCancellableCoroutine { wait ->
             AuthorizationServiceConfiguration.fetchFromIssuer(issuer, { found, e -> wait.end(found, e) }, connections)
         }
         val request = AuthorizationRequest.Builder(
             configuration, info.getString("android_client_id"), ResponseTypeValues.CODE, Uri.parse(REDIRECT),
-        ).setScopes("openid", "offline_access").setUiLocales(language).build() // PKCE, state and nonce are automatic
+        ).setScopes("openid", "offline_access").setUiLocales(language)
+            // Otherwise the browser could sign in the previous person again, without asking
+            .setPrompt(AuthorizationRequest.Prompt.LOGIN)
+            .build() // PKCE, state and nonce are automatic
         return service.getAuthorizationRequestIntent(request)
     }
 
@@ -120,36 +111,29 @@ class Account(context: Context) {
         val auth = AuthState(response, AuthorizationException.fromIntent(answer))
         if (response == null) throw auth.authorizationException ?: IOException("no answer")
         requestTokens(auth, response.createTokenExchangeRequest())
-        lock.withLock { keep(Session(server, null, System.currentTimeMillis(), null, Check.UNREACHABLE, auth)) }
-        check()
+        val claims = auth.parsedIdToken ?: throw IOException("no identity")
+        val name = claims.additionalClaims["given_name"] as? String
+        lock.withLock { keep(Session(server, claims.subject, name, false, auth)) }
     }
 
-    /** Proves that the phone is still signed in: renews the token if needed, then calls the server. */
-    suspend fun check() = lock.withLock {
-        val current = session.value ?: return@withLock
+    /** The token to show to the server, renewed when it is too old, or when the server [refused] it. */
+    suspend fun token(refused: Boolean): String = lock.withLock {
+        val current = session.value
+        if (current == null || current.ended) throw SignedOut()
         val auth = current.auth
-        val checked = try {
-            if (auth.needsTokenRefresh) requestTokens(auth, auth.createTokenRefreshRequest())
-            val (status, me) = withContext(Dispatchers.IO) { get("${current.server}/api/v1/me", auth.accessToken) }
-            when (status) {
-                200 -> current.copy(
-                    name = me?.optString("name"), checkedAt = System.currentTimeMillis(), lastCheck = Check.OK,
-                )
-                401 -> {
-                    auth.needsTokenRefresh = true // this token is no use, but the session may still be good
-                    current.copy(lastCheck = Check.REFUSED)
-                }
-                else -> current.copy(lastCheck = Check.UNREACHABLE)
+        if (refused) auth.needsTokenRefresh = true
+        if (auth.needsTokenRefresh) {
+            try {
+                requestTokens(auth, auth.createTokenRefreshRequest())
+            } catch (e: AuthorizationException) {
+                // Only a clear refusal means "signed out": a network or server failure must not
+                if (e != AuthorizationException.TokenRequestErrors.INVALID_GRANT) throw IOException(e)
+                keep(current.copy(ended = true))
+                throw SignedOut()
             }
-        } catch (e: AuthorizationException) {
-            // Only a clear refusal means "signed out": a network or server failure must not
-            val refused = e == AuthorizationException.TokenRequestErrors.INVALID_GRANT
-            current.copy(lastCheck = if (refused) Check.REFUSED else Check.UNREACHABLE)
-        } catch (_: IOException) {
-            current.copy(lastCheck = Check.UNREACHABLE)
+            keep(current)
         }
-        Log.i(TAG, "check: ${checked.lastCheck}")
-        keep(checked)
+        auth.accessToken ?: throw SignedOut()
     }
 
     /** Forgets the tokens, and ends the session on the server when it can be reached. */
@@ -185,21 +169,21 @@ class Account(context: Context) {
     private fun <T : Any> Continuation<T>.end(found: T?, e: AuthorizationException?) =
         if (found != null) resume(found) else resumeWithException(e ?: IOException("no answer"))
 
-    private fun get(address: String, token: String? = null): Pair<Int, JSONObject?> {
-        val connection = connections.openConnection(Uri.parse(address))
+    /** Public information of a SaveForDidine server. */
+    private fun describe(server: String): JSONObject {
+        val connection = connect("$server/api/v1/server")
         try {
-            token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-            val status = connection.responseCode
-            if (status != 200) return status to null
+            if (connection.responseCode != 200) throw NotOurServer()
             val text = connection.inputStream.use { it.readBytes().decodeToString() }
-            return status to runCatching { JSONObject(text) }.getOrNull()
+            val info = runCatching { JSONObject(text) }.getOrNull()
+            return info?.takeIf { it.text("product") == "savefordidine" } ?: throw NotOurServer()
         } finally {
             connection.disconnect()
         }
     }
 
     private fun post(address: String, vararg form: Pair<String, String>) {
-        val connection = connections.openConnection(Uri.parse(address))
+        val connection = connect(address)
         try {
             connection.doOutput = true
             val body = form.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }

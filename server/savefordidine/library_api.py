@@ -23,6 +23,7 @@ router = APIRouter()
 
 PAGE = 60
 CHANGES = 500
+TOLERANCE = timedelta(seconds=10)
 
 # PostgreSQL cannot store the character zero
 Title = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$")]
@@ -103,6 +104,9 @@ class ItemPatch(Body):
     title: Title | None = None
     note: Note | None = None
     group_id: uuid.UUID | None = None
+    deleted: bool = False
+    #: an item saved again while it was in the Trash goes back to the top
+    created_at: AwareDatetime | None = None
     changed_at: AwareDatetime | None = None
 
 
@@ -158,14 +162,19 @@ class ChangesOut(BaseModel):
 
 
 class Clock:
-    """Corrects the times given by a phone whose clock is wrong."""
+    """Corrects the times given by a phone whose clock is wrong.
+
+    A small difference is only the time the request took to arrive: correcting it would change the order of
+    two changes sent one after the other.
+    """
 
     def __init__(self, x_client_time: Annotated[int | None, Header()] = None) -> None:
         self.now = library.now()
         self.gap = timedelta()
         if x_client_time is not None:
             try:
-                self.gap = self.now - datetime.fromtimestamp(x_client_time / 1000, UTC)
+                gap = self.now - datetime.fromtimestamp(x_client_time / 1000, UTC)
+                self.gap = gap if abs(gap) > TOLERANCE else timedelta()
             except (OverflowError, OSError, ValueError) as e:
                 raise ApiError(422, "INVALID_REQUEST") from e
 
@@ -247,6 +256,10 @@ def patch_item(id: uuid.UUID, body: ItemPatch, db: Db, user: ChangingUser, clock
     if library.newer(item, when) and changes:
         if "group_id" in changes:
             changes["group_id"] = library.own_group(db, user, changes["group_id"])
+        if "deleted" in changes and changes.pop("deleted") != (item.deleted_at is not None):
+            item.deleted_at = None if item.deleted_at else library.now()
+        if created_at := changes.pop("created_at", None):
+            item.created_at = clock(created_at)
         for name, value in changes.items():
             setattr(item, name, value or None)
         library.touch(user, item, when)
@@ -271,10 +284,10 @@ async def received(request: Request, _: Claims) -> AsyncIterator[Path]:
 @router.put("/items/{id}/image")
 def put_image(
     id: uuid.UUID,
+    clock: ClientClock,  # before the file: receiving it can take a long time
     file: Annotated[Path, Depends(received)],
     db: Db,
     user: CurrentUser,
-    clock: ClientClock,
     created_at: AwareDatetime | None = None,
 ) -> Saved:
     """Saves an image: the body is the file itself. Safe to repeat with the same id."""

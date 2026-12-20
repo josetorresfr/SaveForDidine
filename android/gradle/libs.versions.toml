@@ -7,7 +7,10 @@ composeBom = "2026.09.00"
 activity = "1.13.1"
 room = "2.8.5"
 appauth = "0.11.1"
+work = "2.12.0"
 junit = "4.13.2"
+robolectric = "4.18.1"
+androidxTest = "1.7.0"
 
 [libraries]
 kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -18,7 +21,10 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 appauth = { module = "net.openid:appauth", version.ref = "appauth" }
+work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core-ktx", version.ref = "androidxTest" }
 
 [plugins]
 android = { id = "com.android.application", version.ref = "agp" }

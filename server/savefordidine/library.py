@@ -79,7 +79,7 @@ def add_link(
         link = ItemUrl(user_id=user.id, address=address, address_key=key)
         item = Item(id=id, user_id=user.id, type="url", link=link, title=title, note=note)
         item.group_id, item.created_at = own_group(db, user, group_id), created_at
-        touch(user, item)
+        touch(user, item, created_at)  # a change made on the phone before sending is more recent
         db.add(item)
         return "created", item
     outcome = "exists"
@@ -95,7 +95,7 @@ def add_link(
 
 def add_image(db: Session, user: User, id: uuid.UUID, details: Details, created_at: datetime) -> Item:
     item = Item(id=id, user_id=user.id, type="image", image=ItemImage(**vars(details)), created_at=created_at)
-    touch(user, item)
+    touch(user, item, created_at)
     db.add(item)
     return item
 

@@ -1,0 +1,35 @@
+{
+  "about": "Rules shared by the server (text.py) and the phone (Texts.kt): both run these examples.",
+  "same_address": [
+    ["https://Example.ORG", "https://example.org/"],
+    ["https://example.org:443/a", "https://example.org/a"],
+    ["http://example.org:80", "http://example.org/"],
+    ["HTTPS://example.org/a", "https://example.org/a"],
+    ["https://example.org/a?utm_source=x&b=1&fbclid=y", "https://example.org/a?b=1"],
+    ["https://example.org/?gclid=1", "https://example.org/"],
+    ["https://example.org/?UTM_Medium=x", "https://example.org/"],
+    ["https://[2001:DB8::1]/a", "https://[2001:db8::1]/a"]
+  ],
+  "different_addresses": [
+    ["https://example.org/A", "https://example.org/a"],
+    ["http://example.org/", "https://example.org/"],
+    ["https://example.org/?b=1", "https://example.org/?b=2"],
+    ["https://example.org:8443/", "https://example.org/"],
+    ["https://example.org/#/a", "https://example.org/#/b"],
+    ["https://example.org/?mutm_x=1", "https://example.org/"],
+    ["https://example.org/a/", "https://example.org/a"]
+  ],
+  "not_addresses": [
+    "", "example.org", "ftp://example.org", "javascript:alert(1)", "https://", "https:///a", "https://a b/",
+    "https://example.org:99999/", "https://example.org:x/", "https://example.org/a\nb"
+  ],
+  "normalised": [
+    ["https://Example.org:8443?b=1&utm_id=3#x", "https://example.org:8443/?b=1#x"],
+    ["https://me:pass@example.org/été?q=ç", "https://example.org/été?q=ç"]
+  ],
+  "plain": [
+    ["  Crème BRÛLÉE\n aux  Œufs ", "creme brulee aux oeufs"],
+    ["ÇA, C'EST “Noël”", "ca, c'est “noel”"],
+    ["ﬁn ½", "fin 1⁄2"]
+  ]
+}

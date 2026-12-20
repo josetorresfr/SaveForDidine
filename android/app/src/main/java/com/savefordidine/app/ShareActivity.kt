@@ -1,6 +1,7 @@
 package com.savefordidine.app
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -31,13 +33,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
+import com.savefordidine.app.ui.AppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val TAG = "TrialA"
+private const val TAG = "Share"
 private const val SHOW_AFTER_MS = 500L
 private const val ERROR_MS = 4_000L
 
@@ -54,9 +58,9 @@ class ShareActivity : ComponentActivity() {
             // Most saves end before a screen could even be drawn: nothing is shown until it is worth it
             if (withTimeoutOrNull(SHOW_AFTER_MS) { share.result() } == null) showCard()
             val result = share.result()
-            if (result == R.string.saved) {
+            if (result.saved) {
                 // A toast stays visible over the previous application, so nobody waits for it
-                Toast.makeText(applicationContext, getString(result), Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, result.text(this@ShareActivity), Toast.LENGTH_SHORT).show()
                 share.closed()
             } else {
                 showCard()
@@ -68,11 +72,11 @@ class ShareActivity : ComponentActivity() {
 
     private fun showCard() = setContent {
         val message by share.message.collectAsState()
-        MaterialTheme {
+        AppTheme {
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.BottomCenter) {
                 Surface(shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp) {
                     Text(
-                        stringResource(message),
+                        message?.text(LocalContext.current) ?: stringResource(R.string.saving),
                         Modifier.padding(24.dp, 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -94,13 +98,25 @@ class ShareActivity : ComponentActivity() {
     }
 }
 
+/** How a share ended, in words. */
+class Outcome(private val message: Int, val saved: Boolean, private val count: Int = 0, private val failed: Int = 0) {
+    fun text(context: Context): String {
+        val text = if (count > 1) {
+            context.resources.getQuantityString(R.plurals.saved_images, count, count)
+        } else {
+            context.getString(message)
+        }
+        if (count == 0 || failed == 0) return text
+        return text + " " + context.resources.getQuantityString(R.plurals.refused_images, failed, failed)
+    }
+}
+
 class ShareViewModel(application: Application) : AndroidViewModel(application) {
-    /** The text to show: "saving" until the end is known. */
-    val message = MutableStateFlow(R.string.saving)
+    /** Null until the end is known. */
+    val message = MutableStateFlow<Outcome?>(null)
 
     private var started = false
     private var startedAt = 0L
-    private var savedId: String? = null
 
     /** Does nothing the second time, when the screen is created again after a rotation. */
     fun start(intent: Intent, startedAt: Long) {
@@ -109,42 +125,60 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         this.startedAt = startedAt
         val app = getApplication<App>()
         app.scope.launch {
-            message.value = try {
-                val id = save(app.storage, intent)
-                if (id == null) {
-                    R.string.error_no_link
-                } else {
-                    val ms = SystemClock.elapsedRealtime() - startedAt
-                    Log.i(TAG, "saved in $ms ms")
-                    savedId = id
-                    launch { app.storage.items.setDuration(id, ms) }
-                    R.string.saved
-                }
-            } catch (_: NotAnImage) {
-                R.string.error_not_image
-            } catch (_: ImageTooBig) {
-                R.string.error_too_big
-            } catch (e: Exception) {
-                Log.w(TAG, "save failed", e)
-                R.string.error_failed
-            }
+            val outcome = save(app.library.value, intent)
+            Log.i(TAG, "${if (outcome.saved) "saved" else "refused"} in ${SystemClock.elapsedRealtime() - startedAt} ms")
+            message.value = outcome
+            if (outcome.saved) SyncWorker.start(app)
         }
     }
 
-    suspend fun result(): Int = message.first { it != R.string.saving }
+    suspend fun result(): Outcome = message.filterNotNull().first()
 
     fun closed() {
-        val id = savedId ?: return
-        val ms = SystemClock.elapsedRealtime() - startedAt
-        Log.i(TAG, "closed in $ms ms")
-        getApplication<App>().run { scope.launch { storage.items.setClosed(id, ms) } }
+        Log.i(TAG, "closed in ${SystemClock.elapsedRealtime() - startedAt} ms")
     }
 
-    private suspend fun save(storage: Storage, intent: Intent): String? {
-        @Suppress("DEPRECATION") // the typed version is unreliable on Android 13
-        val image = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-        if (intent.type?.startsWith("image/") == true && image != null) return storage.saveImage(image)
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: return null
-        return findLink(text.toString())?.let { storage.saveLink(it) }
+    private suspend fun save(library: Library, intent: Intent): Outcome {
+        val images = if (intent.type?.startsWith("image/") == true) imagesOf(intent) else emptyList()
+        if (images.isNotEmpty()) return saveImages(library, images)
+        val link = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { findLink(it.toString()) }
+            ?: return Outcome(R.string.error_no_link, false)
+        return try {
+            when (library.saveLink(link)) {
+                Saved.NEW -> Outcome(R.string.saved, true)
+                Saved.KNOWN -> Outcome(R.string.already_saved, true)
+                Saved.RESTORED -> Outcome(R.string.restored, true)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "save failed", e)
+            Outcome(R.string.error_failed, false)
+        }
     }
+
+    /** Each image is saved apart: a bad one does not prevent the others. */
+    private suspend fun saveImages(library: Library, images: List<Uri>): Outcome {
+        var error = R.string.error_failed
+        var count = 0
+        for (image in images) {
+            try {
+                library.saveImage(image)
+                count++
+            } catch (_: NotAnImage) {
+                error = R.string.error_not_image
+            } catch (_: ImageTooBig) {
+                error = R.string.error_too_big
+            } catch (e: Exception) {
+                Log.w(TAG, "save failed", e)
+            }
+        }
+        return Outcome(if (count > 0) R.string.saved else error, count > 0, count, images.size - count)
+    }
+
+    @Suppress("DEPRECATION") // the typed versions are unreliable on Android 13
+    private fun imagesOf(intent: Intent): List<Uri> =
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty().filterNotNull()
+        } else {
+            listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        }
 }

@@ -2,23 +2,46 @@
     <string name="app_name" translatable="false">SaveForDidine</string>
     <string name="saving">Enregistrement…</string>
     <string name="saved">C\'est enregistré !</string>
+    <plurals name="saved_images">
+        <item quantity="one">%d image enregistrée !</item>
+        <item quantity="many">%d images enregistrées !</item>
+        <item quantity="other">%d images enregistrées !</item>
+    </plurals>
+    <plurals name="refused_images">
+        <item quantity="one">%d image refusée.</item>
+        <item quantity="many">%d images refusées.</item>
+        <item quantity="other">%d images refusées.</item>
+    </plurals>
+    <string name="already_saved">Ce lien est déjà dans votre bibliothèque.</string>
+    <string name="restored">Ce lien était dans la corbeille : il est de retour en haut de la liste.</string>
     <string name="error_no_link">Ce texte ne contient aucun lien : rien n\'a été enregistré.</string>
     <string name="error_not_image">Ce format d\'image n\'est pas accepté : rien n\'a été enregistré.</string>
     <string name="error_too_big">Cette image dépasse 20 Mo : rien n\'a été enregistré.</string>
     <string name="error_failed">L\'enregistrement a échoué. Réessayez.</string>
+    <string name="error_no_browser">Aucune application ne peut ouvrir ce lien.</string>
     <string name="empty">Rien pour l\'instant. Partagez un lien ou une image depuis une autre application.</string>
     <string name="image">Image</string>
-    <string name="saved_in">Enregistré en %1$d ms</string>
-    <string name="closed_in">Fermé en %1$d ms</string>
+    <string name="waiting">en attente d\'envoi</string>
+    <string name="refused">refusé par le serveur</string>
+    <plurals name="waiting_sign_in">
+        <item quantity="one">%d élément sera envoyé après la connexion.</item>
+        <item quantity="many">%d éléments seront envoyés après la connexion.</item>
+        <item quantity="other">%d éléments seront envoyés après la connexion.</item>
+    </plurals>
     <string name="server_address">Adresse du serveur</string>
+    <string name="server_hint">Celle du site, par exemple savefordidine.example.org</string>
     <string name="sign_in">Se connecter</string>
     <string name="sign_out">Se déconnecter</string>
-    <string name="check_again">Vérifier</string>
-    <string name="signed_in_as">Connecté : %1$s</string>
-    <string name="signed_in_since">Depuis le %1$s</string>
-    <string name="last_check">Dernière vérification réussie : %1$s</string>
+    <string name="cancel">Annuler</string>
+    <string name="sign_out_question">Se déconnecter ?</string>
+    <string name="sign_out_safe">Tout est sur le serveur : vous retrouverez vos éléments en vous reconnectant.</string>
+    <plurals name="sign_out_waiting">
+        <item quantity="one">%d élément n\'est pas encore envoyé. Il reste sur ce téléphone et sera envoyé quand vous vous reconnecterez.</item>
+        <item quantity="many">%d éléments ne sont pas encore envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez.</item>
+        <item quantity="other">%d éléments ne sont pas encore envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez.</item>
+    </plurals>
     <string name="session_ended">La session est terminée. Reconnectez-vous.</string>
-    <string name="server_unreachable">Serveur injoignable pour l\'instant. Vous restez connecté.</string>
+    <string name="server_unreachable">Serveur injoignable pour l\'instant. Vos éléments seront envoyés plus tard.</string>
     <string name="error_server">Aucun serveur SaveForDidine ne répond à cette adresse.</string>
     <string name="error_sign_in">La connexion a échoué. Réessayez.</string>
 </resources>
