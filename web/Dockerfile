@@ -3,7 +3,6 @@ FROM node:24-alpine AS build
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY didine-pictures /src/didine-pictures
 COPY web ./
 RUN npm run build
 

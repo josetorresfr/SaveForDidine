@@ -166,7 +166,7 @@ def test_sign_in_page_language(accept, text):
 
 def test_website_sign_in(person):
     browser = person.browser()
-    assert browser.get("/webapi/v1/me").json() == {"name": "Didine", "language": None}
+    assert browser.get("/webapi/v1/me").json() == {"name": "Didine", "language": None, "theme": None}
     assert all("HttpOnly" in c._rest for c in browser.cookies.jar if c.name.startswith("sfd_session"))
 
 
@@ -186,14 +186,14 @@ def test_changes_only_from_our_own_pages(person):
     ):
         assert browser.patch("/webapi/v1/me", json={"language": "en"}, headers=headers).status_code == 403
     r = browser.patch("/webapi/v1/me", json={"language": "en"}, headers={"Origin": PUBLIC})
-    assert r.json() == {"name": "Didine", "language": "en"}
+    assert r.json() == {"name": "Didine", "language": "en", "theme": None}
 
 
 def test_people_are_separate(admin, person):
     other = Person(admin, "José")
     try:
         person.browser().patch("/webapi/v1/me", json={"language": "en"}, headers={"Origin": PUBLIC})
-        assert other.browser().get("/webapi/v1/me").json() == {"name": "José", "language": None}
+        assert other.browser().get("/webapi/v1/me").json() == {"name": "José", "language": None, "theme": None}
     finally:
         admin.call("DELETE", f"/users/{other.id}")
 

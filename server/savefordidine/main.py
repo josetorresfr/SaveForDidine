@@ -38,6 +38,10 @@ Claims = Annotated[dict, Depends(current_claims)]
 AccountService = Annotated[Accounts, Depends(get_accounts)]
 
 
+Language = Literal["fr", "en"]
+Theme = Literal["turquoise", "garden", "album"]
+
+
 class ServerInfo(BaseModel):
     product: Literal["savefordidine"] = "savefordidine"
     issuer: str
@@ -46,12 +50,16 @@ class ServerInfo(BaseModel):
 
 class Me(BaseModel):
     name: str | None
-    language: Literal["fr", "en"] | None
+    language: Language | None
+    theme: Theme | None
 
 
 class MePatch(BaseModel):
+    """Only the fields sent are changed."""
+
     model_config = ConfigDict(extra="forbid")
-    language: Literal["fr", "en"]
+    language: Language = None
+    theme: Theme = None
 
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -81,7 +89,7 @@ def _me(user: User, claims: dict, accounts: Accounts) -> Me:
         name = accounts.first_name(claims["sub"])
     except ApiError:
         name = claims.get("given_name")
-    return Me(name=name or claims.get("preferred_username"), language=user.language)
+    return Me(name=name or claims.get("preferred_username"), language=user.language, theme=user.theme)
 
 
 @router.get("/health", include_in_schema=False)
@@ -103,7 +111,8 @@ def get_me(user: CurrentUser, claims: Claims, accounts: AccountService) -> Me:
 
 @router.patch("/me")
 def patch_me(body: MePatch, user: CurrentUser, claims: Claims, accounts: AccountService) -> Me:
-    user.language = body.language
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
     return _me(user, claims, accounts)
 
 

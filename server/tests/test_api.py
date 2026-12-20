@@ -128,7 +128,7 @@ def test_first_visit_creates_one_user(client):
     for _ in range(2):
         r = client.get("/api/v1/me", headers=bearer(token(given_name="Didine")))
         assert r.status_code == 200
-        assert r.json() == {"name": "Didine", "language": None}
+        assert r.json() == {"name": "Didine", "language": None, "theme": None}
     with session_factory()() as db:
         assert db.scalar(select(func.count()).select_from(User)) == 1
 
@@ -220,6 +220,20 @@ def test_account_needs_a_token_and_keycloak(client, keycloak):
     keycloak.down = True
     assert client.get("/api/v1/me/account", headers=bearer(token())).status_code == 503
     assert change_password(client).status_code == 503
+
+
+def test_theme_and_language_are_changed_separately(client):
+    def patch(**body):
+        return client.patch("/api/v1/me", json=body, headers=bearer(token())).json()
+
+    assert patch(language="en")["theme"] is None
+    assert patch(theme="album") == {"name": "Didine", "language": "en", "theme": "album"}
+    assert patch(language="fr")["theme"] == "album"
+
+
+@pytest.mark.parametrize("body", [{"theme": "dark"}, {"theme": None}, {"language": None}, {"name": "x"}])
+def test_unknown_preference_is_refused(client, body):
+    assert client.patch("/api/v1/me", json=body, headers=bearer(token())).status_code == 422
 
 
 def test_unknown_language_is_refused(client):

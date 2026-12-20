@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 0.4 |
+| Version | 0.5 |
 | Date | 2026-12-20 |
-| Based on | [Functional specification](functional-specification.md) 0.12, [technical design](technical-design.md) 0.6 |
+| Based on | [Functional specification](functional-specification.md) 0.13, [technical design](technical-design.md) 0.7 |
 | Progress | [Rollout progress](rollout-plan-progess.md) |
 
 This plan says in which order version 1 is built, what each lot delivers, and how we know it is finished. It does not replace the specification or the design.
@@ -107,7 +107,7 @@ Lot 1 starts on the PC without waiting for the server. Only the deployment, acce
 |---|
 | Install the recommended design skills, after checking what they contain |
 | Propose two or three artistic directions, starting from Didine's pictures |
-| **José and Didine choose one** |
+| **José and Didine choose one.** Decided on 2026-12-20: all three are kept, and each person chooses |
 | Write `DESIGN.md`; prepare the icon, favicon and pictures in the sizes needed |
 | Apply the look to the Keycloak sign-in page, in both languages |
 

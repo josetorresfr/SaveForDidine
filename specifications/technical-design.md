@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.6 |
+| Version | 0.7 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
-| Based on | [Functional specification](functional-specification.md) 0.12 |
+| Based on | [Functional specification](functional-specification.md) 0.13 |
 
 This document says how version 1 is built. Identifiers such as SAVE-6 refer to the functional specification. Its assumptions marked [A] are treated as agreed.
 
@@ -50,7 +50,7 @@ Versions were read from the public registries on 2026-12-20. When the project is
 | | Tailwind CSS, with its Vite plugin | 4.3.5 |
 | | Vite | 8.4.4 |
 | | TypeScript | 7.1.2 |
-| | shadcn/ui components, Motion, TanStack Query, React Router, i18next | Latest |
+| | TanStack Query, React Router, i18next, Lucide icons | Latest |
 | Server | Python, FastAPI | FastAPI 0.168.3 |
 | | SQLAlchemy, Alembic, psycopg | 2.1.10, 1.20.1, 3.3.10 |
 | | Pillow for images | 13.0.0 |
@@ -115,7 +115,7 @@ The **administration console is never public**. It listens only on the server it
 
 ### 4.2 What the application keeps
 
-The `users` table holds only the Keycloak identifier (`sub`), the preferred language and the library revision. The row is created at the first sign-in. The `sub` is used rather than the e-mail address, which can change.
+The `users` table holds only the Keycloak identifier (`sub`), the preferred language and theme, and the library revision. The row is created at the first sign-in. The `sub` is used rather than the e-mail address, which can change.
 
 Disabling an account blocks access and keeps the library. Deleting one in Keycloak does not delete the library; a documented server command does, after confirmation.
 
@@ -214,7 +214,7 @@ When Didine uses an assistant, the results it requests leave the server and reac
 
 | Table | Main columns |
 |---|---|
-| `users` | id, Keycloak `sub` (unique), language, library revision |
+| `users` | id, Keycloak `sub` (unique), language, theme, library revision |
 | `groups` | id, user, name, normalised name, position, revision |
 | `items` | id, user, type, group (nullable), title, note, created, changed, deleted (nullable), revision |
 | `item_urls` | item, original address, normalised address, preview status, preview file |
@@ -326,7 +326,7 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | Route | Purpose |
 |---|---|
 | `GET /server` | Public. Confirms a SaveForDidine server and gives the Keycloak address |
-| `GET /me`, `PATCH /me` | Signed-in person, preferred language |
+| `GET /me`, `PATCH /me` | Signed-in person, preferred language and theme |
 | `GET /items` | List, filter and search, by page |
 | `PUT /items/{id}` | Create a URL or image item; safe to repeat |
 | `PATCH /items/{id}` | Change title, note or group |
@@ -390,7 +390,7 @@ Git keeps every APK ever committed. Only real releases are committed, and the fi
 ## 12. Website
 
 - A single-page React application, built by Vite and served by nginx on the same domain as the API.
-- Organised by feature: library, groups, trash, download. Shared shadcn/ui components live in one folder and use only the colors and sizes from `DESIGN.md`.
+- Organised by feature: library, groups, trash, download. Shared components use only the colors and sizes from `DESIGN.md`.
 - Long lists load by page and draw only visible items, to stay fluid with 10,000.
 - Multiple selection works with mouse and keyboard.
 - The download page shows the version and the installation steps in both languages (APK-2).
@@ -502,6 +502,7 @@ The build order, with what each lot delivers and when it is finished, is in the 
 | GROUP-7 | Not in version 1 (priority "Could") |
 | DEL-1 to DEL-3 | 6, 9, 13.4 |
 | ACC-1 to ACC-5 | 4 |
+| ACC-7 | 6, 9, `DESIGN.md` |
 | SYNC-1 to SYNC-3 | 8 |
 | APK-1 to APK-6 | 3, 9, 11.1, 12 |
 | AI-1 to AI-4 | 5 |

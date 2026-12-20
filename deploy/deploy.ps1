@@ -58,7 +58,7 @@ New-Item -ItemType Directory $work | Out-Null
 try {
     Write-Host '>> Sending the files'
     $parts = 'deploy', 'keycloak'
-    if ($Build) { $parts += 'server', 'web', 'didine-pictures', '.dockerignore' }
+    if ($Build) { $parts += 'server', 'web', '.dockerignore' }
     Push-Location (Split-Path $PSScriptRoot)
     try {
         # The tar of Windows: the one of Git reads "C:" as a server name. Secrets of this PC are never sent.
