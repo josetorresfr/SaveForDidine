@@ -2,17 +2,23 @@ package com.savefordidine.app
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -43,7 +49,63 @@ data class Item(
     val waiting: Waiting = Waiting.NO,
     /** Code of the server's refusal: it is not sent again. */
     val problem: String? = null,
+    /** False while the whole library is received again: what is still false at the end is gone. */
+    @ColumnInfo(defaultValue = "1") val seen: Boolean = true,
 )
+
+@Entity(tableName = "groups")
+data class Group(
+    @PrimaryKey val id: String,
+    val name: String,
+    val position: Int,
+    val search: String = plain(name),
+    val seen: Boolean = true,
+)
+
+fun filterOf(json: String) = JSONObject(json).run {
+    Filter(text("group"), text("type"), optString("words"), optBoolean("trash"))
+}
+
+/** Number of items in one group, or in the Inbox when [groupId] is null. */
+data class GroupCount(val groupId: String?, val count: Int)
+
+const val INBOX = "inbox"
+
+/** What a list shows. [group] is an identifier, [INBOX], or null for everything. */
+data class Filter(
+    val group: String? = null,
+    val type: String? = null,
+    val words: String = "",
+    val trash: Boolean = false,
+) {
+    fun toJson(): String = JSONObject().put("group", group).put("type", type).put("words", words).put("trash", trash).toString()
+
+    /** Every word must be in the item or in the name of its group, as on the server. */
+    fun query(): SupportSQLiteQuery {
+        val values = mutableListOf<Any>()
+        val sql = StringBuilder("SELECT * FROM items WHERE deletedAt IS ${if (trash) "NOT NULL" else "NULL"}")
+        if (group == INBOX) {
+            sql.append(" AND groupId IS NULL")
+        } else if (group != null) {
+            sql.append(" AND groupId = ?")
+            values += group
+        }
+        if (type != null) {
+            sql.append(" AND type = ?")
+            values += type
+        }
+        for (word in plain(words).split(' ').filter { it.isNotEmpty() }) {
+            sql.append(
+                " AND (search LIKE ? ESCAPE '\\' OR groupId IN (SELECT id FROM groups WHERE search LIKE ? ESCAPE '\\'))",
+            )
+            val pattern = "%" + word.replace(Regex("""[\\%_]""")) { "\\" + it.value } + "%"
+            values += pattern
+            values += pattern
+        }
+        sql.append(" ORDER BY ${if (trash) "deletedAt" else "createdAt"} DESC, id DESC")
+        return SimpleSQLiteQuery(sql.toString(), values.toTypedArray())
+    }
+}
 
 /** Position in the history of the library on the server. One row. */
 @Entity(tableName = "position")
@@ -72,14 +134,73 @@ interface ItemDao {
     @Query("SELECT * FROM items")
     suspend fun everything(): List<Item>
 
-    @Query("SELECT * FROM items WHERE deletedAt IS NULL ORDER BY createdAt DESC, id DESC")
-    fun newest(): Flow<List<Item>>
+    @Query("SELECT COUNT(*) FROM items WHERE waiting != 'NO'")
+    fun waitingCount(): Flow<Int>
+
+    @Query("SELECT id FROM items WHERE waiting != 'NO'")
+    suspend fun waitingIds(): List<String>
+
+    @RawQuery(observedEntities = [Item::class, Group::class])
+    fun matching(query: SupportSQLiteQuery): Flow<List<Item>>
+
+    @Query("SELECT groupId, COUNT(*) AS count FROM items WHERE deletedAt IS NULL GROUP BY groupId")
+    fun counts(): Flow<List<GroupCount>>
+
+    @Query("SELECT COUNT(*) FROM items WHERE deletedAt IS NOT NULL")
+    fun trashCount(): Flow<Int>
+
+    // --- Synchronisation
+
+    @Query("SELECT * FROM position")
+    suspend fun position(): Position?
+
+    @Upsert
+    suspend fun put(position: Position)
+
+    @Query("UPDATE items SET seen = :seen WHERE id = :id")
+    suspend fun markSeen(id: String, seen: Boolean)
+
+    @Query("UPDATE items SET seen = 0")
+    suspend fun nothingSeen()
+
+    /** What waits to be sent is kept, whatever the server says. */
+    @Query("SELECT id FROM items WHERE seen = 0 AND waiting = 'NO'")
+    suspend fun unseen(): List<String>
+
+    @Query("UPDATE items SET groupId = NULL WHERE groupId = :group")
+    suspend fun emptyGroup(group: String)
 }
 
-@Database(entities = [Item::class, Position::class], version = 1)
+@Dao
+interface GroupDao {
+    @Upsert
+    suspend fun put(group: Group)
+
+    @Query("SELECT * FROM groups ORDER BY position, name")
+    fun all(): Flow<List<Group>>
+
+    @Query("DELETE FROM groups WHERE id = :id")
+    suspend fun remove(id: String)
+
+    @Query("UPDATE groups SET seen = 0")
+    suspend fun nothingSeen()
+
+    @Query("DELETE FROM groups WHERE seen = 0")
+    suspend fun removeUnseen()
+}
+
+@Database(
+    entities = [Item::class, Group::class, Position::class],
+    version = 2,
+    autoMigrations = [AutoMigration(1, 2)],
+)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
+    abstract fun groups(): GroupDao
 }
+
+/** Images already viewed stay on the phone, up to this size. */
+private const val MAX_KEPT_BYTES = 1024L * 1024 * 1024
 
 class NotAnImage : IOException()
 
@@ -92,17 +213,25 @@ class Library(private val context: Context, val key: String) {
     private val name = "library-$key.db"
     val database by lazy { Room.databaseBuilder(context, LibraryDatabase::class.java, name).build() }
     val items get() = database.items()
+    val groups get() = database.groups()
 
     private val folder by lazy { File(context.filesDir, "images-$key").apply { mkdirs() } }
 
+    /** The image itself: always there until it is sent, then if it was viewed. */
     fun image(id: String) = File(folder, id)
 
-    suspend fun saveLink(link: SharedLink): Saved = database.withTransaction {
+    /** The small picture made by the server. */
+    fun thumbnail(id: String) = File(folder, "$id.small")
+
+    suspend fun saveLink(link: SharedLink, groupId: String? = null): Saved = database.withTransaction {
         val now = System.currentTimeMillis()
         val known = normalised(link.url)?.let { items.withAddress(it) }
         if (known == null) {
             items.put(
-                Item(UUID.randomUUID().toString(), "url", now, url = link.url, note = link.note, waiting = Waiting.NEW),
+                Item(
+                    UUID.randomUUID().toString(), "url", now,
+                    url = link.url, note = link.note, groupId = groupId, waiting = Waiting.NEW,
+                ),
             )
             return@withTransaction Saved.NEW
         }
@@ -114,7 +243,7 @@ class Library(private val context: Context, val key: String) {
         if (restored) Saved.RESTORED else Saved.KNOWN
     }
 
-    suspend fun saveImage(uri: Uri) {
+    suspend fun saveImage(uri: Uri, groupId: String? = null) {
         // Any other kind of address could point to a private file of this application
         if (uri.scheme != "content") throw NotAnImage()
         val id = UUID.randomUUID().toString()
@@ -124,8 +253,11 @@ class Library(private val context: Context, val key: String) {
             val mime = stream.use { copyImage(it, partial) }
             val size = partial.length()
             if (!partial.renameTo(image(id))) throw IOException("rename failed")
+            val now = System.currentTimeMillis()
+            // An image is sent without its group: a later date of change makes the group be sent next
+            val changedAt = if (groupId == null) now else now + 1
             items.put(
-                Item(id, "image", System.currentTimeMillis(), mime = mime, size = size, waiting = Waiting.NEW),
+                Item(id, "image", now, changedAt, groupId = groupId, mime = mime, size = size, waiting = Waiting.NEW),
             )
         } catch (e: Exception) {
             partial.delete()
@@ -143,9 +275,37 @@ class Library(private val context: Context, val key: String) {
         ),
     )
 
+    /** Applies the same change to several items, as they are now. */
+    suspend fun change(ids: Collection<String>, how: (Item) -> Item) = database.withTransaction {
+        for (id in ids) {
+            val item = items.get(id) ?: continue
+            val changed = how(item)
+            if (changed != item) change(changed)
+        }
+    }
+
     suspend fun remove(id: String) {
         items.remove(id)
+        removeFiles(id)
+    }
+
+    fun removeFiles(id: String) {
         image(id).delete()
+        thumbnail(id).delete()
+    }
+
+    /** Removes the images viewed longest ago when they take too much space, never those waiting to be sent. */
+    suspend fun trim(limit: Long = MAX_KEPT_BYTES) {
+        val files = folder.listFiles().orEmpty().sortedBy { it.lastModified() }
+        var total = files.sumOf { it.length() }
+        if (total <= limit) return
+        val waiting = items.waitingIds().toSet()
+        for (file in files) {
+            if (total <= limit) break
+            if (file.name.substringBefore('.') in waiting) continue
+            total -= file.length()
+            file.delete()
+        }
     }
 
     /** Takes over what was shared before signing in. Can be interrupted and started again. */

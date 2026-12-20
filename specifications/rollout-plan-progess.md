@@ -17,7 +17,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 2. Look and feel | Built | 2026-12-20 | `DESIGN.md` to be read and approved by José |
 | 3. Library on the web | Built | 2026-12-20 | José's trial on test data, nightly backup on the server |
 | 4. Saving from Android | Built | 2026-12-20 | Signed APK (José's key), and a trial on Didine's phone |
-| 5. Full Android application | To do | | |
+| 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
 | 6. Previews and updates | To do | | |
 | 7. MCP and OAuth | To do | | |
 | 8. Acceptance | To do | | |
@@ -156,6 +156,24 @@ Since lot 4, signing in always asks for the password, even if the browser rememb
 
 With the application and its `trial` build on the same phone, Android asks which one to use at the end of the sign-in. Keep only one.
 
+## Lot 5: full Android application
+
+| Work | State | Notes |
+|---|---|---|
+| Synchronisation in both directions, and conflicts | Done | Changes waiting on the phone are sent first; the latest change wins |
+| Groups, filters, search, editing | Done | Groups need a network, as the design says |
+| Deletion and Trash | Done | With "Undo" |
+| Sending an item to another application | Done | Also: saving an image in the phone's photos |
+| French and English, change of language | Done | The language and the look follow the account, so they are the same on the website |
+| Three themes | Done | Same colours as the website, checked by a test, and the same fonts |
+
+**Finished when:**
+
+- [x] the phone and the PC offer the same functions. Names and passwords are changed on the website only: the phone opens it
+- [x] an update over the lot 4 version loses nothing: a test opens a lot 4 database holding an item not sent yet
+
+With 10,000 items on the emulator: received in 25 s, once; a search answers at once. Scrolling is not smooth there, but the emulator has no graphics acceleration: Android's own Settings application is not smooth either (57 ms per image against 85 ms). To check on a real phone.
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -168,8 +186,8 @@ Run on 2026-12-20, on the development PC unless stated otherwise.
 | Website in a real browser, three sizes and three themes, accessibility included | 10 passed |
 | End-to-end checks on the running stack | 17 passed, 15 skipped |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
-| Android unit tests and lint | 25 passed, no lint error |
-| Android on an emulator, with the development server | Sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out, in French and English. Optimised build included |
+| Android unit tests and lint | 35 passed, no lint error |
+| Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
 | Secret scan | No leak in the files or the history |
 
@@ -193,3 +211,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 2: three themes with a choice on "My account", `DESIGN.md`, sign-in page with Didine's portrait |
 | 2026-12-20 | Lot 3: library on the website, worker, backup and restore. Search words are kept out of the server logs |
 | 2026-12-20 | Lot 4: the Android application saves links and images, offline too, and sends them to the server |
+| 2026-12-20 | Lot 5: the Android application offers the functions of the website, in both languages and the three themes |

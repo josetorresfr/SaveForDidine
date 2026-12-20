@@ -16,13 +16,21 @@ class FakeServer : Remote {
     var beforeAnswer: suspend (path: String) -> Unit = {}
     var beforeWork: (path: String) -> Unit = {}
 
-    private fun item(id: String, type: String, createdAt: String) = JSONObject()
+    /** Answers to the next requests for changes. */
+    val changes = ArrayDeque<JSONObject>()
+
+    fun item(id: String, type: String, createdAt: String) = JSONObject()
         .put("id", id).put("type", type).put("title", JSONObject.NULL).put("note", JSONObject.NULL)
         .put("group_id", JSONObject.NULL).put("url", JSONObject.NULL).put("image", JSONObject.NULL)
         .put("thumbnail", false).put("created_at", createdAt).put("changed_at", createdAt)
         .put("deleted_at", JSONObject.NULL)
 
-    override suspend fun get(path: String): JSONObject = throw IOException("not expected")
+    override suspend fun get(path: String): JSONObject {
+        calls += "GET $path"
+        return changes.removeFirstOrNull() ?: throw IOException("not expected: $path")
+    }
+
+    override suspend fun download(path: String, to: File) = throw IOException("not expected: $path")
 
     override suspend fun send(method: String, path: String, body: JSONObject?): JSONObject = answer("$method $path") {
         val id = path.substringAfterLast('/')

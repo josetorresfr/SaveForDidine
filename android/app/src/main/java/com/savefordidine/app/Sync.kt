@@ -45,6 +45,50 @@ class Sync(private val library: Library, private val api: Remote) {
         failure?.let { throw it }
     }
 
+    /** Receives what changed on the server since the last time, 500 changes at once. */
+    suspend fun receive() {
+        do {
+            val position = items.position()
+            val epoch = position?.epoch?.let { "&epoch=$it" }.orEmpty()
+            val answer = api.get("/changes?since=${position?.revision ?: 0}$epoch")
+            val gone = library.database.withTransaction { apply(answer) }
+            gone.forEach(library::removeFiles)
+        } while (answer.getBoolean("more") || answer.getBoolean("reset"))
+    }
+
+    /** Returns the items that no longer exist. */
+    private suspend fun apply(answer: JSONObject): Set<String> {
+        val groups = library.groups
+        val gone = mutableSetOf<String>()
+        if (answer.getBoolean("reset")) {
+            // Everything is received again. Nothing is removed before the end, so the list never looks empty
+            items.nothingSeen()
+            groups.nothingSeen()
+        }
+        for (group in answer.objects("groups")) groups.put(groupOf(group))
+        for (json in answer.objects("items")) {
+            val item = itemOf(json)
+            // A change waiting here is sent first; the server then says which one was the latest
+            if ((items.get(item.id)?.waiting ?: Waiting.NO) == Waiting.NO) items.put(item) else items.markSeen(item.id, true)
+        }
+        for (removed in answer.objects("removed")) {
+            val id = removed.getString("id")
+            if (removed.getString("kind") == "group") {
+                items.emptyGroup(id)
+                groups.remove(id)
+            } else {
+                gone += id
+            }
+        }
+        if (!answer.getBoolean("more") && !answer.getBoolean("reset")) {
+            gone += items.unseen()
+            groups.removeUnseen()
+        }
+        gone.forEach { items.remove(it) }
+        items.put(Position(epoch = answer.getString("epoch"), revision = answer.getLong("revision")))
+        return gone
+    }
+
     private suspend fun send(item: Item) {
         try {
             if (item.waiting == Waiting.CHANGED) {
