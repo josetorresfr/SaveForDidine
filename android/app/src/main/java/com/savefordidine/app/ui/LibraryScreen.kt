@@ -125,6 +125,7 @@ fun BarIcon(icon: Int, description: String, onClick: () -> Unit) {
 fun LibraryScreen(
     library: LibraryViewModel,
     account: AccountViewModel,
+    server: String,
     onAccount: () -> Unit,
     onGroups: () -> Unit,
     onImage: (Item) -> Unit,
@@ -195,6 +196,10 @@ fun LibraryScreen(
                     )
                 }
                 if (!searching) Places(filter, groups, counts, library::show, onGroups)
+                val newVersion by app.newVersion.collectAsState()
+                newVersion?.takeIf { !selecting && !searching }?.let { name ->
+                    NewVersion(name, onInstall = { openLink(context, "$server/download") }) { app.newVersion.value = null }
+                }
                 if (look.bar == look.page) HorizontalDivider(color = look.line)
             }
         },
@@ -395,6 +400,21 @@ private fun Place(current: Boolean, name: String, count: Int?, icon: Int? = null
     }
 }
 
+/** A newer version is on the server: the website's download page explains how to install it. */
+@Composable
+private fun NewVersion(name: String, onInstall: () -> Unit, onLater: () -> Unit) {
+    val look = LocalLook.current
+    Surface(color = look.select, contentColor = look.selectInk) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.new_version, name), Modifier.weight(1f).padding(vertical = 8.dp))
+            TextButton(onInstall, Modifier.heightIn(min = 44.dp)) {
+                Text(stringResource(R.string.install), color = look.selectInk, style = MaterialTheme.typography.titleSmall)
+            }
+            BarIcon(R.drawable.ic_close, stringResource(R.string.later), onLater)
+        }
+    }
+}
+
 @Composable
 private fun Header(
     title: String, filter: Filter, offline: Boolean, any: Boolean, onShow: (Filter) -> Unit, onEmpty: () -> Unit,
@@ -528,8 +548,10 @@ private fun ItemCard(
         }
     val picture: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier) {
-            Picture(item.id, site?.take(1)?.uppercase().orEmpty(), Modifier.fillMaxSize()) {
-                runCatching { app.picture(item, whole = false) }.getOrNull()
+            // A link has a picture once the server has read it from the site
+            val has = item.url == null || item.thumbnail
+            Picture("${item.id}/$has", site?.take(1)?.uppercase().orEmpty(), Modifier.fillMaxSize()) {
+                if (has) runCatching { app.picture(item, whole = false) }.getOrNull() else null
             }
             if (selecting) Check(selected, Modifier.align(Alignment.TopStart).padding(8.dp))
         }

@@ -113,6 +113,9 @@
     <string name="identity_hint">They are changed on the website, in “My account”.</string>
     <string name="open_website">Open the website</string>
     <string name="version">Version %1$s</string>
+    <string name="new_version">Version %1$s is available.</string>
+    <string name="install">Install</string>
+    <string name="later">Later</string>
     <string name="licences">Licences</string>
     <string name="preference_error">Your choice could not be saved. Try again.</string>
     <string name="image_unavailable">This image is not on the phone, and the server does not answer.</string>

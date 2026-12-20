@@ -70,7 +70,7 @@ class ItemOut(BaseModel):
             group_id=item.group_id,
             url=item.link and item.link.address,
             image=item.image and ImageOut.model_validate(item.image),
-            thumbnail=item.image is not None,
+            thumbnail=item.image is not None or bool(item.link and item.link.picture),
             created_at=item.created_at,
             changed_at=item.changed_at,
             deleted_at=item.deleted_at,

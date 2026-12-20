@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     account_client_secret: SecretStr
     #: images and thumbnails
     data_dir: Path = Path("/data")
+    #: the released application and its version.json
+    apk_dir: Path = Path("/app/apk")
 
 
 @lru_cache

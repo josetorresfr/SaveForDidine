@@ -7,6 +7,7 @@ import io
 import os
 import re
 
+import httpx
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 from conftest import PUBLIC
@@ -84,7 +85,7 @@ def accessible(page: Page) -> None:
 def test_every_page_in_the_three_themes(page):
     expect(page.get_by_role("heading", name="Nothing to sort, everything to keep")).to_be_visible()
     accessible(page)
-    add_link(page, "example.org/lemon-tart")
+    add_link(page, "example.test/lemon-tart")
     add_images(page, picture(), picture((1600, 900), "pink"))
     page.get_by_role("link", name="Manage groups").click()
     page.get_by_label("New group").fill("Kitchen")
@@ -94,7 +95,7 @@ def test_every_page_in_the_three_themes(page):
         page.goto(f"{PUBLIC}/account")
         page.get_by_label(theme).check()
         accessible(page)
-        for path in ("/", "/?group=inbox", "/?q=nothing", "/trash", "/groups"):
+        for path in ("/", "/?group=inbox", "/?q=nothing", "/trash", "/groups", "/download"):
             page.goto(PUBLIC + path)
             page.wait_for_load_state("networkidle")
             accessible(page)
@@ -108,11 +109,11 @@ def test_every_page_in_the_three_themes(page):
 
 
 def test_links(page):
-    add_link(page, "https://example.org/lemon-tart?utm_source=x")
-    tart = card(page, "example.org/lemon-tart")
+    add_link(page, "https://example.test/lemon-tart?utm_source=x")
+    tart = card(page, "example.test/lemon-tart")
     link = tart.get_by_role("link")
     assert link.get_attribute("target") == "_blank" and "noopener" in link.get_attribute("rel")
-    add_link(page, "https://EXAMPLE.org/lemon-tart", "already in your library")
+    add_link(page, "https://EXAMPLE.test/lemon-tart", "already in your library")
     expect(page.get_by_role("main").get_by_role("listitem")).to_have_count(1)
     page.get_by_role("button", name="Add").first.click()
     page.get_by_label("Link address").fill("javascript:alert(1)")
@@ -154,8 +155,8 @@ def test_too_big_files_get_the_same_answer_everywhere(person, megabytes):
 @pytest.mark.parametrize("page", ["pc", "phone"], indirect=True)
 def test_sorting(page):
     for n in ("a", "b", "c"):
-        add_link(page, f"https://example.org/{n}")
-        rename(page, f"org.{n}$", f"Title {n}")
+        add_link(page, f"https://example.test/{n}")
+        rename(page, f"test.{n}$", f"Title {n}")
     # two into a new group
     page.get_by_label("Select: Title a").check()
     card(page, "Title b").get_by_role("link").click()  # a click selects once something is selected
@@ -209,8 +210,8 @@ def test_groups(page):
 
 
 def test_emptying_the_trash(page):
-    add_link(page, "https://example.org/old")
-    page.get_by_label("Select: example.org/old").check()
+    add_link(page, "https://example.test/old")
+    page.get_by_label("Select: example.test/old").check()
     page.get_by_role("button", name="Delete").click()
     page.goto(f"{PUBLIC}/trash")
     page.get_by_role("button", name="Empty the Trash").click()
@@ -219,14 +220,34 @@ def test_emptying_the_trash(page):
 
 
 def test_keyboard_only(page):
-    add_link(page, "https://example.org/keyboard")
+    add_link(page, "https://example.test/keyboard")
     page.reload()
-    expect(card(page, "example.org/keyboard")).to_be_visible()
+    expect(card(page, "example.test/keyboard")).to_be_visible()
     for _ in range(40):
         page.keyboard.press("Tab")
-        if page.evaluate("document.activeElement.ariaLabel") == "Edit: example.org/keyboard":
+        if page.evaluate("document.activeElement.ariaLabel") == "Edit: example.test/keyboard":
             break
     page.keyboard.press("Enter")
     expect(page.get_by_role("dialog")).to_be_visible()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("button", name="Edit: example.org/keyboard")).to_be_focused()
+    expect(page.get_by_role("button", name="Edit: example.test/keyboard")).to_be_focused()
+
+
+def test_download_page(page):
+    page.goto(f"{PUBLIC}/account")
+    page.get_by_role("link", name="Download the application").click()
+    expect(page.get_by_role("heading", name="How to install it")).to_be_visible()
+    expect(page.get_by_role("main")).to_contain_text(PUBLIC)  # the address to type in the application
+    version = page.request.get(f"{PUBLIC}/webapi/v1/app/version")
+    if version.status == 404:  # no release in this repository yet
+        expect(page.get_by_text("No version is available yet")).to_be_visible()
+        return
+    button = page.get_by_role("link", name=re.compile(r"^Download \(.* MB\)$"))
+    with page.expect_download() as download:
+        button.click()
+    assert download.value.suggested_filename == f"savefordidine-{version.json()['version_name']}.apk"
+
+
+def test_the_application_is_not_offered_to_visitors():
+    for path in ("/webapi/v1/app/apk", "/webapi/v1/app/version", "/api/v1/app/apk"):
+        assert httpx.get(PUBLIC + path).status_code == 401

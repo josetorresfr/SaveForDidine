@@ -51,7 +51,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  # Cleaning of the Trash and of the files. The database is prepared by "api", which starts first.
+  # Link previews, cleaning of the Trash and of the files. The database is prepared by "api", which starts first.
   worker:
     <<: *api
     command: ["python", "-m", "savefordidine.worker"]
@@ -59,7 +59,8 @@ services:
       test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/data/worker-alive').st_mtime > 900)"]
       interval: 60s
       start_period: 30s
-    networks: [data]
+    # "outside" reaches the sites of saved links, and no other container
+    networks: [data, outside]
     depends_on:
       api: { condition: service_healthy }
 
@@ -181,6 +182,7 @@ services:
 networks:
   front: {}
   data: { internal: true }
+  outside: {}
 
 volumes:
   postgres: {}

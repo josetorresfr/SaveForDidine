@@ -40,6 +40,16 @@ export const send = <T>(method: string, path: string, body: unknown) =>
 
 export const savePreferences = (change: { language?: Language; theme?: Theme }) => send<Me>("PATCH", "/me", change);
 
+export interface Version {
+  version_code: number;
+  version_name: string;
+  size: number;
+  sha256: string;
+  notes: Record<Language, string>;
+}
+
+export const getVersion = () => request<Version>("/app/version");
+
 export interface Names {
   first_name: string;
   last_name: string;

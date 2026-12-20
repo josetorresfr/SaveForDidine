@@ -60,13 +60,24 @@ class Group(Base):
 
 class ItemUrl(Base):
     __tablename__ = "item_urls"
-    __table_args__ = (UniqueConstraint("user_id", "address_key", name="item_urls_address_unique"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "address_key", name="item_urls_address_unique"),
+        Index("item_urls_waiting", "next_attempt", postgresql_where=text("preview = 'waiting'")),
+    )
 
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     address: Mapped[str]
     #: hash of the normalised address: an address can be too long for an index
     address_key: Mapped[str] = mapped_column(String(64))
+    #: title and picture read from the site by the worker: waiting, done or failed
+    preview: Mapped[str] = mapped_column(String(8), default="waiting", server_default="waiting")
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    next_attempt: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=func.now(), server_default=func.now()
+    )
+    #: the worker made a small picture from the site's own
+    picture: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class ItemImage(Base):

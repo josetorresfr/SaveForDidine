@@ -50,11 +50,6 @@ class Person:
 
 
 @pytest.fixture
-def didine(client):
-    return Person(client, "didine")
-
-
-@pytest.fixture
 def jose(client):
     return Person(client, "jose")
 

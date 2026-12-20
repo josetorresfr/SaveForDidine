@@ -34,6 +34,10 @@ class App : Application() {
 
     val preferences by lazy { MutableStateFlow(settings.readPreferences()) }
 
+    /** Name of a newer version offered by the server (APK-6); null when there is none or it was put aside. */
+    val newVersion = MutableStateFlow<String?>(null)
+    private var versionChecked = false
+
     private val working = Mutex()
     private val downloads = Semaphore(4)
 
@@ -84,8 +88,20 @@ class App : Application() {
             }
             sync.receive()
             keepPreferences(api.get("/me"))
+            if (!versionChecked) checkVersion(api)
             library.value.trim()
             failure?.let { throw it }
+        }
+    }
+
+    /** Once each time the application starts. A server without a published version answers NO_APK. */
+    private suspend fun checkVersion(api: Remote) {
+        try {
+            val offered = api.get("/app/version")
+            versionChecked = true
+            if (offered.getInt("version_code") > BuildConfig.VERSION_CODE) newVersion.value = offered.getString("version_name")
+        } catch (e: ApiError) {
+            versionChecked = true
         }
     }
 

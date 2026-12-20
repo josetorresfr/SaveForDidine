@@ -18,7 +18,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 3. Library on the web | Built | 2026-12-20 | José's trial on test data, nightly backup on the server |
 | 4. Saving from Android | Built | 2026-12-20 | Signed APK (José's key), and a trial on Didine's phone |
 | 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
-| 6. Previews and updates | To do | | |
+| 6. Previews and updates | Built | 2026-12-20 | The first signed release, and Didine installing an update herself |
 | 7. MCP and OAuth | To do | | |
 | 8. Acceptance | To do | | |
 
@@ -174,6 +174,24 @@ With the application and its `trial` build on the same phone, Android asks which
 
 With 10,000 items on the emulator: received in 25 s, once; a search answers at once. Scrolling is not smooth there, but the emulator has no graphics acceleration: Android's own Settings application is not smooth either (57 ms per image against 85 ms). To check on a real phone.
 
+## Lot 6: previews and updates
+
+| Work | State | Notes |
+|---|---|---|
+| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs |
+| Protection of the private network | Done | Every address of a name is checked, IPv4 and IPv6, including IPv4 hidden in IPv6. The connection goes to the address checked, and each redirect is checked again |
+| Download page, after signing in | Done | Version, what is new, the SHA-256 and the steps to install, in French and English |
+| Notice of a new version in the application | Done | Once each time the application starts; "Install" opens the download page |
+| Publishing a release | Done | `apk/publish.py` |
+
+**Finished when:**
+
+- [x] a preview never blocks a save: the save answers first, and the worker comes after
+- [x] addresses on the private network are refused by tests: 31 kinds of address, redirects included
+- [ ] Didine installs an update by herself from the website: needs the first signed release, made on José's PC with his key
+
+Checked on the development server: a Wikipedia link saved from the phone got its title and photo, on the phone too. With a fake version 0.5 placed in the server's image for the test, the phone showed the notice, "Install" opened the download page, and the website downloaded the file under its version name. The fake version was removed afterwards: the repository has no APK until the first real release.
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -181,13 +199,12 @@ Run on 2026-12-20, on the development PC unless stated otherwise.
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
-| Server tests, style and format | 78 passed. Fewer than in lot 3 (95), because the examples shared with the phone are now one test |
+| Server tests, style and format | 126 passed |
 | Website tests, style and types | 12 passed |
-| Website in a real browser, three sizes and three themes, accessibility included | 10 passed |
-| End-to-end checks on the running stack | 17 passed, 15 skipped |
+| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 31 passed, 15 skipped |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
 | Android unit tests and lint | 35 passed, no lint error |
-| Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included |
+| Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
 | Secret scan | No leak in the files or the history |
 
@@ -212,3 +229,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 3: library on the website, worker, backup and restore. Search words are kept out of the server logs |
 | 2026-12-20 | Lot 4: the Android application saves links and images, offline too, and sends them to the server |
 | 2026-12-20 | Lot 5: the Android application offers the functions of the website, in both languages and the three themes |
+| 2026-12-20 | Lot 6: link previews, the download page and the new-version notice |
