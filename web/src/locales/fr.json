@@ -124,5 +124,20 @@
   "error_NOT_FOUND": "Cet élément n'existe plus.",
   "error_IMAGE_TOO_BIG": "Cette image est trop grande : 20 Mo au maximum.",
   "error_IMAGE_NOT_ACCEPTED": "Ce fichier n'est pas une image acceptée.",
-  "error_GROUP_EXISTS": "Un groupe porte déjà ce nom."
+  "error_GROUP_EXISTS": "Un groupe porte déjà ce nom.",
+  "error_NO_APK": "Aucune version n'est encore disponible. José en publiera une bientôt.",
+  "download_title": "Télécharger l'application",
+  "download_application": "Application Android",
+  "download_intro": "Enregistrez des liens et des images depuis votre téléphone, et retrouvez-y votre bibliothèque, même sans réseau.",
+  "download_version": "Version {{name}}",
+  "download_none": "Aucune version n'est encore disponible. José en publiera une bientôt.",
+  "download_button": "Télécharger ({{size}} Mo)",
+  "download_checksum": "Empreinte SHA-256, pour vérifier le fichier :",
+  "download_howTitle": "Comment l'installer",
+  "download_step1": "Sur votre téléphone Android, ouvrez cette page et touchez « Télécharger ».",
+  "download_step2": "Une fois le téléchargement terminé, touchez-le dans la notification, ou ouvrez-le dans le dossier « Téléchargements » de l'application Fichiers.",
+  "download_step3": "Si Android indique que l'installation depuis cette source n'est pas autorisée, touchez « Paramètres », activez « Autoriser cette source », puis revenez en arrière.",
+  "download_step4": "Touchez « Installer ». Si Android signale une application inconnue, choisissez « Plus de détails », puis « Installer quand même » : l'application vient de ce serveur, pas du Play Store.",
+  "download_step5": "Ouvrez SaveForDidine, saisissez l'adresse du serveur <server>{{server}}</server>, puis connectez-vous avec les mêmes nom et mot de passe qu'ici.",
+  "download_update": "Pour mettre l'application à jour, faites de même : « Mettre à jour » remplace la version installée, et garde votre bibliothèque et ce qui attend encore d'être envoyé. L'application vous prévient quand une nouvelle version est là."
 }

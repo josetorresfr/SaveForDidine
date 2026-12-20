@@ -118,6 +118,9 @@
     <string name="identity_hint">Ils se changent sur le site, dans « Mon compte ».</string>
     <string name="open_website">Ouvrir le site</string>
     <string name="version">Version %1$s</string>
+    <string name="new_version">La version %1$s est disponible.</string>
+    <string name="install">Installer</string>
+    <string name="later">Plus tard</string>
     <string name="licences">Licences</string>
     <string name="preference_error">Votre choix n\'a pas pu être enregistré. Réessayez.</string>
     <string name="image_unavailable">Cette image n\'est pas sur le téléphone, et le serveur ne répond pas.</string>

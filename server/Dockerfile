@@ -13,6 +13,7 @@ COPY --from=deps /app/.venv ./.venv
 COPY server/alembic.ini ./
 COPY server/migrations ./migrations
 COPY server/savefordidine ./savefordidine
+COPY apk ./apk
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app && install -d -o app /data
 USER app
 EXPOSE 8000

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Smartphone } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -117,6 +117,14 @@ export function AccountPage({ me }: { me: Me }) {
           <Password account={account.data} />
         </>
       )}
+      <section className={`flex flex-col items-start gap-3 ${card}`}>
+        <h2 className="text-xl font-semibold">{t("download_application")}</h2>
+        <p className="max-w-prose">{t("download_intro")}</p>
+        <Link to="/download" className={secondary}>
+          <Smartphone aria-hidden size={20} />
+          {t("download_title")}
+        </Link>
+      </section>
       {/* on a phone the top of the page has no room for it */}
       <a href="/oauth2/sign_out?rd=/" className={`self-start md:hidden ${secondary}`}>
         {t("signOut")}

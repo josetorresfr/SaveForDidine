@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 from sqlalchemy import text
 
+from . import apk
 from .accounts import Accounts, get_accounts
 from .db import User
 from .deps import Claims, CurrentUser, Db
@@ -135,4 +136,5 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.include_router(router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
+    app.include_router(apk.router, prefix="/api/v1")
     return app

@@ -29,7 +29,9 @@ adb reverse tcp:8095 tcp:8095
 
 The server address to type is `http://localhost:8095`.
 
-## Sign a version to publish
+## Release
+
+Each step below is done on José's PC, where the key is.
 
 An application can only be updated by a version signed with the same key. **If the key is lost, everyone must uninstall the application and install another one.** Keep a copy of the key and its passwords away from this PC.
 
@@ -52,3 +54,17 @@ An application can only be updated by a version signed with the same key. **If t
 4. Run `./gradlew assembleRelease`. The application is `app/build/outputs/apk/release/app-release.apk`.
 
 Without `keystore.properties`, the release build is made but not signed, and no phone accepts it.
+
+5. Check the signature, and that the certificate is the same as in the previous release:
+
+   ```
+   apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+   ```
+
+6. Publish it, with what is new in both languages. The script refuses a version that is not higher than the previous one:
+
+   ```
+   python ../apk/publish.py app/build/outputs/apk/release/app-release.apk --fr "Nouveautés" --en "What's new"
+   ```
+
+7. Commit `apk/savefordidine.apk` and `apk/version.json`, then deploy the server. The website's download page offers the new version, and the application tells people that it exists.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AccountPage } from "./Account";
+import { DownloadPage } from "./Download";
 import { getMe } from "./api";
 import { GroupsPage } from "./GroupsPage";
 import { LibraryPage } from "./Library";
@@ -151,6 +152,7 @@ export function App() {
         <Route path="/trash" element={<LibraryPage key="trash" trash onAdd={setAdding} />} />
         <Route path="/groups" element={<GroupsPage />} />
         <Route path="/account" element={<AccountPage me={me.data} />} />
+        <Route path="/download" element={<DownloadPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

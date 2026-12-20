@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
 | Based on | [Functional specification](functional-specification.md) 0.13 |
@@ -291,7 +291,9 @@ Images are not compared.
 
 ### 7.4 Link previews
 
-The worker reads the page's title and preview image after the item is saved. It makes three attempts, then gives up, and the item shows its address. Some sites block this kind of access, so missing previews are normal.
+The worker reads the page's title and preview image after the item is saved. It makes three attempts, one minute then half an hour apart, then gives up, and the item shows its address. An address it refuses is not tried again. Some sites block this kind of access, so missing previews are normal.
+
+A title typed by the person is kept. A preview is the server's own work: phones receive it, but it does not win over a change made earlier on a phone and not sent yet.
 
 Since users choose the address, the worker is restricted:
 
@@ -300,7 +302,9 @@ Since users choose the address, the worker is restricted:
 - the connection uses the address that was checked, so a second DNS answer cannot redirect it;
 - each redirect is checked again, five at most;
 - limits of 10 seconds, 2 MB for the page and 5 MB for the image;
-- the image is re-encoded, never served as received.
+- the image is re-encoded, never served as received;
+- the worker is the only container that reaches the internet, through a network of its own that no other container shares;
+- the addresses fetched stay out of the logs.
 
 ## 8. Synchronisation
 
@@ -389,10 +393,10 @@ The APK is built and signed on José's PC, so the signing key never leaves it. T
 1. Increase the version code and version name.
 2. Run the tests, then build the signed release.
 3. Check the signature with `apksigner` and compare the certificate with the previous release.
-4. Copy the result to `apk/savefordidine.apk` and update `apk/version.json` (version, SHA-256, notes in French and English).
+4. Run `apk/publish.py`, which copies the result to `apk/savefordidine.apk` and writes `apk/version.json` (version, SHA-256, notes in French and English). It refuses a version that is not higher than the previous one.
 5. Commit, push, and redeploy the server.
 
-The Docker build copies `apk/`, so the website and the repository always offer the same file. The application compares its version with `GET /app/version` and, if a newer one exists, opens the website's download page.
+The Docker build copies `apk/`, so the website and the repository always offer the same file. The server offers it only if its SHA-256 matches `version.json`. The application compares its version with `GET /app/version` once each time it starts and, if a newer one exists, shows a notice whose button opens the website's download page.
 
 Git keeps every APK ever committed. Only real releases are committed, and the file must stay well under GitHub's limit of 100 MB per file.
 

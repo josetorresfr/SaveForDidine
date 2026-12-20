@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                             val waiting by remember { app.library.value.items.waitingCount() }.collectAsState(0)
                             AccountScreen(preferences, current.server, waiting, app::choose, account::signOut) { screen = "library" }
                         }
-                        else -> LibraryScreen(library, account, { screen = "account" }, { screen = "groups" }) { viewed = it.id }
+                        else -> LibraryScreen(library, account, current.server, { screen = "account" }, { screen = "groups" }) { viewed = it.id }
                     }
                 }
             }

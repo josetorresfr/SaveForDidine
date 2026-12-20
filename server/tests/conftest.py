@@ -116,3 +116,10 @@ def client(monkeypatch, keycloak):
     accounts = Accounts(get_settings(), httpx.MockTransport(keycloak))
     app.dependency_overrides[get_accounts] = lambda: accounts
     return TestClient(app)
+
+
+@pytest.fixture
+def didine(client):
+    from test_library import Person
+
+    return Person(client, "didine")

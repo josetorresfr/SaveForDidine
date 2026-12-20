@@ -93,6 +93,13 @@ def add_link(
     return outcome, item
 
 
+def refreshed(user: User, item: Item) -> None:
+    """Changed by the server itself: phones must receive it, but it is not a change made by someone,
+    so it does not win over a change made earlier on a phone and not sent yet."""
+    item.search = plain(" ".join(filter(None, (item.title, item.link and item.link.address, item.note))))
+    item.revision = next_revision(user)
+
+
 def add_image(db: Session, user: User, id: uuid.UUID, details: Details, created_at: datetime) -> Item:
     item = Item(id=id, user_id=user.id, type="image", image=ItemImage(**vars(details)), created_at=created_at)
     touch(user, item, created_at)
