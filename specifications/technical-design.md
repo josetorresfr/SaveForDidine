@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.9 |
+| Version | 1.0 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
 | Based on | [Functional specification](functional-specification.md) 0.13 |
@@ -319,9 +319,11 @@ This happens when the application opens, when the user pulls to refresh, and aft
 | Same item changed in two places | The latest change wins for the whole item. The phone sends its own clock with each request so that the server can correct a wrong one; less than 10 seconds is ignored |
 | Item moved offline to a group deleted since | Goes to the Inbox |
 | Phone not synchronised for 180 days | Full download, as older removal records are cleaned up; the outbox is kept |
-| Server restored from a backup | The restore changes the library epoch, which triggers a full download |
+| Server restored from a backup | The restore changes the library epoch, which triggers a full download. The phone keeps showing its copy meanwhile, and removes at the end what the server no longer has |
 
-Images already viewed stay in a persistent cache on the phone, limited to 1 GB, oldest removed first (SYNC-2).
+Images already viewed stay in a persistent cache on the phone, limited to 1 GB, the one viewed longest ago removed first, never one waiting to be sent (SYNC-2).
+
+The phone also reads `GET /me` at each synchronisation, for the theme and the language chosen on the website.
 
 ## 9. API
 
@@ -369,14 +371,16 @@ Identity is covered in section 4, AI access in section 5 and link previews in se
 | Application id | `com.savefordidine.app` (section 15) |
 | Permissions | Internet, network state and what WorkManager needs; the share menu needs no photo or storage permission |
 | Local data | One database per account, so waiting items never reach the wrong account |
-| Languages | Android resources in French (default) and English; choice in the application |
+| Languages | Android resources in French (default) and English; choice in the application, kept on the server with the account |
+| Look | The three themes of `DESIGN.md`, chosen on the website or in the application; their fonts are in the application |
+| Backups | None: neither to Google's servers nor to a new phone, which receives everything from the server |
 | Icon | Adaptive icon made from `didine-favicon.webp`, with the face inside the safe area |
 
 Signing out while items are waiting shows a warning first. They stay on the phone until the same person signs in again; otherwise the local copy is deleted.
 
 **Browsing and search** (VIEW-1, VIEW-3 to VIEW-6) work on the local copy, so they are immediate and available offline, except for images never viewed before.
 
-**Opening links** (VIEW-2) uses the standard Android view action. **Sending an item** to another application (VIEW-7) uses the standard share menu and is cheap enough to include.
+**Opening links** (VIEW-2) uses the standard Android view action. **Sending an item** to another application (VIEW-7) uses the standard share menu, without SaveForDidine in it; images are copied for it to a temporary folder that only the chosen application may read. **Downloading** an image puts a copy in a "SaveForDidine" album of the phone, without asking for a permission.
 
 ### 11.1 Release
 

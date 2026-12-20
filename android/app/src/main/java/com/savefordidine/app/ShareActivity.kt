@@ -49,6 +49,11 @@ private const val ERROR_MS = 4_000L
 class ShareActivity : ComponentActivity() {
     private val share by viewModels<ShareViewModel>()
 
+    override fun attachBaseContext(base: Context) {
+        val app = base.applicationContext as App
+        super.attachBaseContext(base.inLanguage(app.preferences.value.language))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val created = SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
@@ -72,7 +77,8 @@ class ShareActivity : ComponentActivity() {
 
     private fun showCard() = setContent {
         val message by share.message.collectAsState()
-        AppTheme {
+        val preferences by (application as App).preferences.collectAsState()
+        AppTheme(preferences.look) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.BottomCenter) {
                 Surface(shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp) {
                     Text(
