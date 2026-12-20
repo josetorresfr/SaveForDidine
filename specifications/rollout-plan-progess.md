@@ -22,7 +22,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 7. MCP and OAuth | To do | | |
 | 8. Acceptance | To do | | |
 
-**Next:** finish trial A on a real phone (steps below), and commit the work in a pull request.
+**Next:** finish trials A and B on a real phone (steps below), and commit the work in a pull request.
 
 ## Lot 0: decisions and tools
 
@@ -54,7 +54,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | First deployment, over HTTPS | Done | Behind the reverse proxy already there, so without the `caddy` container. The Keycloak accounts of the development PC were copied, once. No backup yet: test data only |
 | Installation script for other people's servers | Written, not used on a real server | `deploy/deploy.ps1`. Downloading images needs a first release on Docker Hub; until then, `-Build` |
 | Trial A: Android share screen | In progress | Under 2 seconds on an emulator. To be confirmed on a real phone |
-| Trial B: sign-in from a real phone | In progress | Sign-in is written in the trial application, not yet tried to the end |
+| Trial B: sign-in from a real phone | In progress | Sign-in works on an emulator with the deployed server. Left: a real phone, over several days |
 
 **Finished when:**
 
@@ -92,7 +92,15 @@ These are the times until the user is back in the previous application. The cont
 
 The trial application now has a sign-in part above its list. The user types the server address, then signs in on Keycloak's page in the browser. The tokens are encrypted with a key of the phone. At each opening, the application renews its access and asks the server who is signed in, then shows the dates of the sign-in and of the last successful check. Without a network it stays signed in; only a clear refusal from Keycloak asks for a new sign-in.
 
-On an emulator with the development stack, a wrong address is refused and the sign-in page opens in the browser. **Not checked yet:** the return to the application, the renewal, a restart, a revoked phone and signing out.
+Checked on an emulator on 2026-12-20: José signed in to the deployed server with the trial application 0.2. With the development stack, an address without a server is refused.
+
+**Still to check:**
+
+- [ ] still signed in after closing the application, and after more than 5 minutes (renewal)
+- [ ] still signed in without a network
+- [ ] signing out
+- [ ] a phone revoked in Keycloak must sign in again
+- [ ] on a real phone: still signed in after a restart and several days
 
 Known limit, for lot 4: after signing out, the browser may still remember the person, so signing in again may not ask for the password.
 
@@ -108,6 +116,7 @@ Run on the development PC on 2026-12-20.
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
 | Android unit tests and lint | 9 passed, no lint error |
 | Android on the emulator | Link and image saved, text without a link and a private file refused, listed in the share menu. |
+| Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
 | Secret scan | No leak in the committed history. The work not yet committed was not scanned |
 
 The 15 skipped checks need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions is set up to run all of them.
@@ -125,3 +134,4 @@ The 15 skipped checks need other settings: 14 check that the administration cons
 | 2026-12-20 | Public installation script from Windows over SSH, and release script for Docker Hub. Nothing is published yet |
 | 2026-12-20 | Trial B started: sign-in written in the trial application, not fully tested |
 | 2026-12-20 | Trial application 0.2: launcher icon made from the favicon picture, sign-in always visible above the list |
+| 2026-12-20 | First sign-in from the Android application to the deployed server, on an emulator |
