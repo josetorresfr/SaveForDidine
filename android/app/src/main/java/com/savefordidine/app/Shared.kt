@@ -1,5 +1,9 @@
 package com.savefordidine.app
 
+import java.io.File
+import java.io.InputStream
+
+const val HEIC = "image/heic"
 const val MAX_IMAGE_BYTES = 20L * 1024 * 1024
 
 data class SharedLink(val url: String, val note: String?)
@@ -27,7 +31,41 @@ fun imageType(head: ByteArray): String? {
         at(0, "GIF8") -> "image/gif"
         at(0, "RIFF") && at(8, "WEBP") -> "image/webp"
         at(4, "ftypavif") || at(4, "ftypavis") -> "image/avif"
-        at(4, "ftyphei") || at(4, "ftyphev") || at(4, "ftypmif1") -> "image/heic" // to be converted in lot 4
+        at(4, "ftyphei") || at(4, "ftyphev") || at(4, "ftypmif1") -> HEIC
         else -> null
+    }
+}
+
+private const val HEAD = 12
+
+/** The first bytes: enough to know the type. */
+fun head(from: InputStream): ByteArray {
+    val bytes = ByteArray(HEAD)
+    var filled = 0
+    while (filled < HEAD) {
+        val n = from.read(bytes, filled, HEAD - filled)
+        if (n < 0) break
+        filled += n
+    }
+    return bytes.copyOf(filled)
+}
+
+/** Copies an image to the disk and returns its type. */
+fun copyImage(from: InputStream, to: File): String {
+    to.outputStream().use { out ->
+        val first = head(from)
+        val type = imageType(first) ?: throw NotAnImage()
+        out.write(first)
+        var total = first.size.toLong()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = from.read(buffer)
+            if (n < 0) break
+            total += n
+            if (total > MAX_IMAGE_BYTES) throw ImageTooBig()
+            out.write(buffer, 0, n)
+        }
+        out.fd.sync()
+        return type
     }
 }

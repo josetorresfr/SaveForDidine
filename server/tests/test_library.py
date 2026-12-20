@@ -1,8 +1,10 @@
 import io
+import json
 import os
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from conftest import bearer, token
@@ -66,53 +68,20 @@ def picture(kind="PNG", size=(40, 30), **options) -> bytes:
 # --- Texts and addresses
 
 
-@pytest.mark.parametrize(
-    ("a", "b"),
-    [
-        ("https://Example.ORG", "https://example.org/"),
-        ("https://example.org:443/a", "https://example.org/a"),
-        ("https://example.org/a?utm_source=x&b=1&fbclid=y", "https://example.org/a?b=1"),
-        ("https://example.org/?gclid=1", "https://example.org/"),
-    ],
-)
-def test_same_address(a, b):
-    assert address_key(a) == address_key(b)
+SHARED = json.loads((Path(__file__).parents[2] / "tests/shared/texts.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize(
-    ("a", "b"),
-    [
-        ("https://example.org/A", "https://example.org/a"),
-        ("https://example.org/?b=1", "https://example.org/?b=2"),
-        ("https://example.org:8443/", "https://example.org/"),
-        ("https://example.org/#/a", "https://example.org/#/b"),
-        ("https://example.org/?mutm_x=1", "https://example.org/"),
-    ],
-)
-def test_different_addresses(a, b):
-    assert address_key(a) != address_key(b)
-
-
-@pytest.mark.parametrize(
-    "address",
-    [
-        "",
-        "example.org",
-        "ftp://example.org",
-        "javascript:alert(1)",
-        "https://",
-        "https://a b/",
-        "https://[x/",
-        "https://example.org:99999/",
-        "https://example.org/" + "a" * 8000,
-    ],
-)
-def test_not_a_web_address(address):
-    assert normalised(address) is None
-
-
-def test_plain_text():
-    assert plain("  Crème BRÛLÉE\n aux  Œufs ") == "creme brulee aux oeufs"
+def test_addresses_and_texts_like_the_phone():
+    for a, b in SHARED["same_address"]:
+        assert address_key(a) == address_key(b), a
+    for a, b in SHARED["different_addresses"]:
+        assert address_key(a) != address_key(b), a
+    for address in [*SHARED["not_addresses"], "https://example.org/" + "a" * 8000]:
+        assert normalised(address) is None, address
+    for address, expected in SHARED["normalised"]:
+        assert normalised(address) == expected
+    for text, expected in SHARED["plain"]:
+        assert plain(text) == expected
 
 
 # --- Items
@@ -197,6 +166,27 @@ def test_the_latest_change_wins(didine):
     clock = {"X-Client-Time": str(int((time.time() - 3600) * 1000))}
     late = {"title": "Téléphone", "changed_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat()}
     assert didine.call("PATCH", path, json=late, headers=clock)["title"] == "Téléphone"
+
+
+def test_changes_made_on_the_phone_before_sending(didine):
+    """Saved offline 2 hours ago, renamed one hour ago, deleted a minute ago, then everything is sent."""
+
+    def ago(**delta) -> str:
+        return (datetime.now(UTC) - timedelta(**delta)).isoformat()
+
+    clock = {"X-Client-Time": str(int(time.time() * 1000) - 300)}  # the request took 0.3 s to arrive
+    id = didine.image(picture())["item"]["id"]
+    with session_factory().begin() as db:
+        db.execute(update(Item).values(changed_at=datetime.now(UTC) - timedelta(hours=2)))
+    body = {"title": "Renommé", "note": None, "group_id": None, "deleted": False, "changed_at": ago(hours=1)}
+    assert didine.call("PATCH", f"/items/{id}", json=body, headers=clock)["title"] == "Renommé"
+    body |= {"deleted": True, "changed_at": ago(minutes=1)}
+    assert didine.call("PATCH", f"/items/{id}", json=body, headers=clock)["deleted_at"]
+    body |= {"deleted": False, "created_at": ago(seconds=1), "changed_at": ago(seconds=1)}
+    again = didine.call("PATCH", f"/items/{id}", json=body, headers=clock)
+    assert again["deleted_at"] is None and again["created_at"] > ago(seconds=30)
+    link = didine.link(created_at=ago(days=1))["item"]
+    assert link["changed_at"] == link["created_at"]
 
 
 def test_a_date_in_the_future_becomes_now(didine):

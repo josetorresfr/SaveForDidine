@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.8 |
+| Version | 0.9 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
 | Based on | [Functional specification](functional-specification.md) 0.13 |
@@ -264,12 +264,15 @@ sequenceDiagram
 
 **Links inside text** (SAVE-7): the first `http` or `https` address becomes the item, and the remaining text becomes the note. Text without an address is refused with a clear message, since text notes are outside version 1.
 
-**Not signed in:** the content is kept, and sent after sign-in.
+**Not signed in:** the content is kept, and sent after sign-in. It goes to the first person who signs in.
+
+**Refused by the server:** the item stays in the list of the phone, marked as refused, and does not hold back the others.
 
 ### 7.2 Duplicates
 
 Addresses are compared in a normalised form: lower-case host, no default port, and no known tracking parameters (`utm_*`, `fbclid`, `gclid`). The original address is what opens.
 
+- The phone and the server apply the same rules; `tests/shared/texts.json` holds examples that both must pass.
 - The phone checks its local copy, so it can usually report a duplicate at once, even offline.
 - The server has the final word through a unique index on user and normalised address. The phone then adopts the existing item.
 - If the existing item is in the Trash, it is restored and moved to the top.
@@ -281,7 +284,7 @@ Images are not compared.
 | Topic | Rule |
 |---|---|
 | Accepted | JPEG, PNG, WebP, GIF, AVIF, checked by content rather than file name |
-| HEIC | Converted to JPEG on the phone, as most PC browsers cannot show it |
+| HEIC | Converted to JPEG on the phone before sending, as most PC browsers cannot show it. Reduced above 40 million pixels |
 | Refused | SVG and anything else, or more than 20 MB |
 | Original | Kept unchanged, so it may contain the photo's location; visible only to its owner |
 | Thumbnail | WebP, created by the server without metadata, with a limit on pixel count |
@@ -313,7 +316,7 @@ This happens when the application opens, when the user pulls to refresh, and aft
 |---|---|
 | Item edited, moved or deleted offline | Queued in the outbox, like a save |
 | Groups created, renamed, reordered or deleted | Needs a network in version 1 |
-| Same item changed in two places | The latest change wins for the whole item. The phone sends its own clock with each request so that the server can correct a wrong one |
+| Same item changed in two places | The latest change wins for the whole item. The phone sends its own clock with each request so that the server can correct a wrong one; less than 10 seconds is ignored |
 | Item moved offline to a group deleted since | Goes to the Inbox |
 | Phone not synchronised for 180 days | Full download, as older removal records are cleaned up; the outbox is kept |
 | Server restored from a backup | The restore changes the library epoch, which triggers a full download |
@@ -331,7 +334,7 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | `GET /items` | List, filter and search, by page |
 | `PUT /items/{id}` | Save a link; safe to repeat. The answer says whether it is new, already there or back from the Trash |
 | `PUT /items/{id}/image` | Save an image: the body of the request is the file itself; safe to repeat |
-| `GET /items/{id}`, `PATCH /items/{id}` | Read one; change title, note or group |
+| `GET /items/{id}`, `PATCH /items/{id}` | Read one; change title, note or group, delete or restore |
 | `POST /items/batch` | Move, delete or restore several items |
 | `GET /items/{id}/image`, `/thumbnail` | Image files, for their owner only |
 | `DELETE /trash` | Empty the Trash |
@@ -369,7 +372,7 @@ Identity is covered in section 4, AI access in section 5 and link previews in se
 | Languages | Android resources in French (default) and English; choice in the application |
 | Icon | Adaptive icon made from `didine-favicon.webp`, with the face inside the safe area |
 
-Signing out while items are waiting shows a warning first.
+Signing out while items are waiting shows a warning first. They stay on the phone until the same person signs in again; otherwise the local copy is deleted.
 
 **Browsing and search** (VIEW-1, VIEW-3 to VIEW-6) work on the local copy, so they are immediate and available offline, except for images never viewed before.
 

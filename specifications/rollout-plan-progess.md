@@ -16,7 +16,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
 | 2. Look and feel | Built | 2026-12-20 | `DESIGN.md` to be read and approved by José |
 | 3. Library on the web | Built | 2026-12-20 | José's trial on test data, nightly backup on the server |
-| 4. Saving from Android | To do | | |
+| 4. Saving from Android | Built | 2026-12-20 | Signed APK (José's key), and a trial on Didine's phone |
 | 5. Full Android application | To do | | |
 | 6. Previews and updates | To do | | |
 | 7. MCP and OAuth | To do | | |
@@ -82,11 +82,11 @@ These are the times until the user is back in the previous application. The cont
 
 1. Install `android/app/build/outputs/apk/trial/app-trial.apk`.
 2. Share a link from the browser and a photo from the gallery, five times each. Do it once more after restarting the phone.
-3. Open SaveForDidine and read the "Fermé en" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
+3. With the phone connected to the PC, run `adb logcat -d -s Share` and read the "closed in" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
 
 **Decided on 2026-12-20:** the user returns at once. Choosing a group while saving (SAVE-4) leaves version 1; items are sorted afterwards, in the library.
 
-**Left for lot 4:** several images at once, HEIC conversion, duplicates, sending to the server.
+Several images at once, HEIC conversion, duplicates and sending to the server were added in lot 4. The list no longer shows the times: they are in the Android log, under the tag `Share`.
 
 ### Trial B: where it stands
 
@@ -96,13 +96,13 @@ Checked on an emulator on 2026-12-20: José signed in to the deployed server wit
 
 **Still to check:**
 
-- [ ] still signed in after closing the application, and after more than 5 minutes (renewal)
-- [ ] still signed in without a network
-- [ ] signing out
+- [x] still signed in after closing the application, and after more than 5 minutes (renewal): emulator, 2026-12-20
+- [x] still signed in without a network: emulator, 2026-12-20
+- [x] signing out: emulator, 2026-12-20
 - [ ] a phone revoked in Keycloak must sign in again
 - [ ] on a real phone: still signed in after a restart and several days
 
-Known limit, for lot 4: after signing out, the browser may still remember the person, so signing in again may not ask for the password.
+Since lot 4, signing in always asks for the password, even if the browser remembers the person.
 
 ## Lot 2: look and feel
 
@@ -138,6 +138,24 @@ Known limit, for lot 4: after signing out, the browser may still remember the pe
 - [x] the library stays fluid with 10,000 generated items: answers in less than 50 ms, 60 images per second while scrolling, on the development PC
 - [ ] a backup has been restored on another machine. Done in a second, separate installation on the same PC: accounts, links and images intact
 
+## Lot 4: saving from Android
+
+| Work | State | Notes |
+|---|---|---|
+| Sign-in with the server address | Done | |
+| Saving links, images, several images, text containing a link | Done | HEIC photos become JPEG |
+| Saving offline, sending later, once only | Done | Also what is shared before the first sign-in |
+| Simple list, opening an item | Done | Shows what is waiting or refused |
+| Signed APK in the repository | To do | Needs José's signing key. The build is ready: [android/README.md](../android/README.md) |
+
+**Finished when**, on Didine's phone (checked on an emulator only, with the development server):
+
+- [ ] a link and an image are each saved in under 2 seconds, with and without a network. On the emulator: closed after 0.1 to 0.4 s for a link, 0.4 to 1.3 s for images
+- [ ] an item saved in airplane mode reaches the server once only, even after a phone restart. On the emulator: two images, sent after the restart without opening the application
+- [ ] the items appear on the PC. On the emulator: they reach the server
+
+With the application and its `trial` build on the same phone, Android asks which one to use at the end of the sign-in. Keep only one.
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -145,13 +163,13 @@ Run on 2026-12-20, on the development PC unless stated otherwise.
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
-| Server tests, style and format | 95 passed |
+| Server tests, style and format | 78 passed. Fewer than in lot 3 (95), because the examples shared with the phone are now one test |
 | Website tests, style and types | 12 passed |
 | Website in a real browser, three sizes and three themes, accessibility included | 10 passed |
 | End-to-end checks on the running stack | 17 passed, 15 skipped |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
-| Android unit tests and lint | 9 passed, no lint error |
-| Android on the emulator | Link and image saved, text without a link and a private file refused, listed in the share menu. |
+| Android unit tests and lint | 25 passed, no lint error |
+| Android on an emulator, with the development server | Sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out, in French and English. Optimised build included |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
 | Secret scan | No leak in the files or the history |
 
@@ -174,3 +192,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Pull request opened for lots 0 and 1. First run of the GitHub checks: all five passed |
 | 2026-12-20 | Lot 2: three themes with a choice on "My account", `DESIGN.md`, sign-in page with Didine's portrait |
 | 2026-12-20 | Lot 3: library on the website, worker, backup and restore. Search words are kept out of the server logs |
+| 2026-12-20 | Lot 4: the Android application saves links and images, offline too, and sends them to the server |
