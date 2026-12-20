@@ -7,3 +7,26 @@ CLAUDE.local.md
 *.keystore
 *.p12
 keystore.properties
+
+# Server settings and secrets
+.env
+.env.*
+!.env.example
+
+# Data and backups
+/data/
+/backups/
+*.dump
+*.sql.gz
+
+# Build output and dependencies
+node_modules/
+dist/
+*.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.gradle/
+build/
+local.properties

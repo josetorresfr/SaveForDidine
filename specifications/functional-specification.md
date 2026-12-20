@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.10, draft |
+| Version | 0.12, draft |
 | Date | 2026-12-20 |
 | Status | To be reviewed; open questions in section 11 |
 | Source | [`initial_prompt.md`](../initial_prompt.md) |
@@ -62,9 +62,9 @@ Priority: **Must** = needed for version 1; **Should** = wanted in version 1, can
 | ID | Requirement | Priority |
 |---|---|---|
 | SAVE-1 | SaveForDidine appears in the Android share menu for links and images. | Must |
-| SAVE-2 | Sharing saves the item without any mandatory field. It goes to the Inbox unless a group is chosen. | Must |
-| SAVE-3 | After sharing, a short confirmation appears and the user returns to the application they came from. | Must |
-| SAVE-4 | The user can choose a group while saving. | Should |
+| SAVE-2 | Sharing saves the item without any mandatory field. It goes to the Inbox. | Must |
+| SAVE-3 | After sharing, the user returns at once to the application they came from. A short confirmation appears over it, without waiting for an answer. | Must |
+| SAVE-4 | The user can choose a group while saving. Left out so that saving stays immediate; items are sorted afterwards. | Later |
 | SAVE-5 | Several images can be shared at once; each becomes one item. | Should |
 | SAVE-6 | Without a network, the item is kept on the phone and sent when the connection returns. | Must [A] |
 | SAVE-7 | When shared text contains a URL and other words, the URL is saved and the words are kept as a note. | Should |
@@ -114,7 +114,8 @@ If the Trash is not delivered in version 1, DEL-1 must ask for confirmation.
 | ACC-2 | The phone stays signed in until the user signs out or access is revoked. | Must |
 | ACC-3 | All user management is done in Keycloak: creating, disabling and deleting accounts, passwords, sessions. There is no public registration [A]. | Must |
 | ACC-4 | The administrator can reset a password and revoke a lost phone, in Keycloak. | Should |
-| ACC-5 | Each user can change their own password, and turn on two-factor authentication, on their Keycloak account page. | Should |
+| ACC-5 | Each user can change their own first name, last name and password on the website, without opening Keycloak. The current password is asked before changing it. There are no rules on the choice of a password: no minimum length, required characters, expiry or history. | Should |
+| ACC-6 | Two-factor authentication. Not offered by the application for now. | Later |
 | SYNC-1 | A change made on the phone or the website appears on the other when it is next opened or refreshed. | Must |
 | SYNC-2 | Items already loaded on the phone remain listed without a network; images already viewed remain visible. | Should |
 | SYNC-3 | If one item is changed in two places, the latest change wins [A]. | Should |
@@ -149,7 +150,7 @@ Searching the library by AI chat will be specified later. Version 1 prepares the
 
 **Installing.** Didine signs in to the website from her phone, downloads the APK and follows the instructions to install it. She enters the server address, signs in, and SaveForDidine is in her share menu.
 
-**Saving a page.** Didine finds a recipe in her browser, taps Share, then SaveForDidine. A confirmation offers a group; she ignores it and is back on her page. The recipe is in her Inbox.
+**Saving a page.** Didine finds a recipe in her browser, taps Share, then SaveForDidine. She is back on her page at once, with a short message saying it is saved. The recipe is in her Inbox.
 
 **Sorting on the PC.** Didine opens the website, selects eight items in the Inbox, and moves them to a new group, "Garden". The group is on her phone when she next opens the application.
 
@@ -160,7 +161,7 @@ Searching the library by AI chat will be specified later. Version 1 prepares the
 | Screen | Android | Website | Content |
 |---|:---:|:---:|---|
 | Sign in | ✓ | ✓ | Identifier, password; server address on Android |
-| Save confirmation | ✓ | | Result, optional group |
+| Save confirmation | ✓ | | Short message over the previous application; a card only for an error or a long save |
 | Library | ✓ | ✓ | Items, filters, search, multiple selection |
 | Groups | ✓ | ✓ | Groups with item counts, create, rename, delete, reorder |
 | Item detail | ✓ | ✓ | Preview, title, note, group, open, delete |
@@ -221,7 +222,7 @@ Figures are proposed targets [A].
 | Link previews | The server refuses to fetch addresses on its own private network when building a preview. |
 | Privacy | Data stays on José's server, with no advertising or third-party tracking. Two exceptions: retrieving a preview contacts the saved site, and an AI assistant the user has connected receives the results it asks for. |
 | No obfuscation | The code of the server, website and application is delivered without obfuscation. |
-| Speed | The save confirmation appears within 2 seconds, with or without a network. |
+| Speed | The user is back in the previous application, with the save confirmed, within 2 seconds, with or without a network. |
 | Volume | The library stays fluid with 10,000 items. |
 | Image size | Up to 20 MB per image; a clear message appears beyond that. |
 | Compatibility | Android 10 or later; current versions of Chrome, Edge and Firefox. |

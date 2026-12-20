@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.3, draft |
+| Version | 0.6 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
-| Based on | [Functional specification](functional-specification.md) 0.10 |
+| Based on | [Functional specification](functional-specification.md) 0.12 |
 
 This document says how version 1 is built. Identifiers such as SAVE-6 refer to the functional specification. Its assumptions marked [A] are treated as agreed.
 
@@ -102,13 +102,14 @@ The repository is public, so hiding the code would protect nothing and make faul
 |---|---|
 | Create, disable and delete accounts | Keycloak administration console |
 | Temporary passwords and resets | Keycloak administration console |
-| Password rules, protection against repeated failures | Realm settings |
-| Two-factor authentication | Available to each person; not mandatory by default |
+| Protection against repeated failures | Realm settings |
+| Two-factor authentication | Not offered for now (ACC-6); the "My account" page would need to ask for the code |
 | Sessions and lost phones | Keycloak administration console |
-| Change one's own password, see one's own sessions | Keycloak account page, linked from the website and the application |
+| Change one's own first name, last name and password | "My account" page of the website; the API passes the change on to Keycloak |
+| One's own sessions | Keycloak account page |
 | Sign-in pages, in French and English | Keycloak, with a theme using `didine-portrait.webp` |
 
-The realm is named `savefordidine`. Public registration is off. Passwords have at least 12 characters. "Forgotten password" by e-mail stays off unless a mail server is configured; until then the administrator resets passwords.
+The realm is named `savefordidine`. Public registration is off. There is no password policy: any non-empty password is accepted (ACC-5). "Forgotten password" by e-mail stays off unless a mail server is configured; until then the administrator resets passwords.
 
 The **administration console is never public**. It listens only on the server itself, and José reaches it through an SSH tunnel. The public address refuses the console and the `master` realm.
 
@@ -124,6 +125,7 @@ Disabling an account blocks access and keeps the library. Deleting one in Keyclo
 |---|---|---|
 | `savefordidine-web` | oauth2-proxy | Authorization code, with a secret known to the server |
 | `savefordidine-android` | Android application | Authorization code with PKCE, no secret |
+| `savefordidine-account` | API, for the "My account" page | Service account, with a secret known to the server |
 | `savefordidine-ai` | AI assistants | Authorization code with PKCE, no secret, listed return addresses only |
 
 The API checks every token: signature, issuer, expiry, and **audience**. Tokens for the website and phone carry the audience `savefordidine-api`. Tokens for AI assistants carry the address of the MCP endpoint, so they cannot be used on the API, and the reverse.
@@ -139,6 +141,13 @@ oauth2-proxy handles the sign-in and keeps the session in an encrypted `HttpOnly
 
 nginx removes any identity header sent from outside.
 
+**My account.** Keycloak has no API for people to change their own password, so our API does it with the client `savefordidine-account`. Its only role is `manage-users`, the smallest built-in one that allows it. That role covers every ordinary account of the realm, so:
+
+- the API only changes the account of the verified token, never one named in the request;
+- Keycloak checks the current password first, so its protection against repeated failures applies;
+- no rule is applied to the new password; passwords are never stored or logged by the API;
+- the secret stays in `.env` on the server. Someone who took control of the API container could change accounts of the realm.
+
 ### 4.5 Phone sign-in
 
 1. The user enters the server address. The application calls `GET /api/v1/server`, which confirms that it is a SaveForDidine server and returns the Keycloak address.
@@ -151,7 +160,7 @@ If sign-in is refused, waiting items stay on the phone until the same person sig
 
 ### 4.6 Realm set-up
 
-The realm file is imported on the first start only. A script, safe to run again, then applies what must stay aligned: clients, audiences, return addresses and session durations. Secrets come from `.env`, never from the realm file. The initial Keycloak administrator password is removed from `.env` after the first start.
+The realm file is imported on the first start only. A script, safe to run again, then applies what must stay aligned: clients, audiences, return addresses, session durations and the absence of a password policy. Secrets come from `.env`, never from the realm file. The initial Keycloak administrator password is removed from `.env` after the first start.
 
 ## 5. AI search through MCP
 
@@ -247,7 +256,7 @@ sequenceDiagram
 1. A light, transparent screen receives the share (`text/plain`, `image/*`, one or several).
 2. Images are copied to private storage **before the screen closes**, because Android's permission to read them can end with it.
 3. The item is written to the local database with a UUID created on the phone. It is now saved.
-4. The confirmation shows the groups for about four seconds, then closes. Choosing a group updates the saved item; ignoring it leaves the item in the Inbox.
+4. The screen closes at once, and a toast confirms the save over the previous application. The item is in the Inbox. A card is drawn only if saving takes more than half a second, or to explain an error for about four seconds.
 5. WorkManager sends the item as soon as there is a network, and retries with increasing delays, including after a restart.
 
 **Sent once only:** the server treats the UUID as the key. If the phone resends an item because a reply was lost, the server returns the existing one.
@@ -404,7 +413,7 @@ The website works for existing sessions only if Keycloak runs. Items saved on th
 | `postgres` | Databases of the application and of Keycloak |
 | `caddy` | HTTPS certificates; optional |
 
-Keycloak makes this heavier than a minimal server: plan for 4 GB of memory, to be confirmed by measurement.
+Keycloak makes this heavier than a minimal server. Measured on the PC in lot 1: about 1 GB in use at rest, of which 0.8 GB for Keycloak. 4 GB of memory leaves room for image processing and for building on the server.
 
 `web` listens only on the server itself. HTTPS comes either from the `caddy` container, enabled by a Compose profile, or from a reverse proxy already on the server.
 
@@ -412,12 +421,13 @@ The settings of the real server (route, firewall, operating notes) are kept in J
 
 ### 13.2 Installation
 
-Requirements: Ubuntu with Docker and Compose, a domain name pointing to the server, and ports 80 and 443 open.
+Requirements: Ubuntu with Docker and Compose, a domain name pointing to the server, ports 80 and 443 open, and SSH keys set up between the Windows PC and the server.
 
-1. Clone the repository.
-2. Run the script that creates `deploy/.env` with random secrets, then set the domain name.
-3. From `deploy`, run `docker compose up -d --build`.
-4. Open the Keycloak console through an SSH tunnel and create the accounts.
+1. Clone the repository on the PC.
+2. Run `deploy/deploy.ps1` with the domain name. Over SSH, it sends the Compose files, creates `.env` with random secrets on the server, downloads the images and starts them. `-Build` builds the images on the server instead.
+3. Open the Keycloak console through an SSH tunnel and create the accounts.
+
+The `web` and `api` images are published on Docker Hub by `deploy/release.ps1`, run by José. `compose.yaml` names their exact version.
 
 Database migrations run at start-up, after an automatic copy of the database.
 
@@ -472,17 +482,17 @@ The build order, with what each lot delivers and when it is finished, is in the 
 | # | Decision | Proposed | Why it matters |
 |---|---|---|---|
 | T1 | Application id | `com.savefordidine.app` | Cannot change after the first installation without reinstalling. It avoids a personal name, as the APK is public |
-| T2 | Where the server is, and its memory | Not known | A home connection may have no reachable public address; Keycloak needs memory |
-| T3 | Reverse proxy already on the server | None | Decides whether the `caddy` container is used |
-| T4 | Backup destination | Not known | Needed before real use |
-| T5 | Mail server for forgotten passwords | None | Without one, the administrator resets passwords |
-| T6 | First AI assistant to support | Claude | Decides the return addresses to register |
+| T2 | Size and host of the new server | Ubuntu LTS, 4 GB of memory, with a public address | About 1 GB is used at rest. Being new, it has no reverse proxy, so the `caddy` container is used |
+| T3 | Backup destination | Not known | Needed before real use |
+| T4 | Mail server for forgotten passwords | None | Without one, the administrator resets passwords |
+| T5 | First AI assistant to support | Claude | Decides the return addresses to register |
 
 ## 16. Requirement coverage
 
 | Requirements | Section |
 |---|---|
-| SAVE-1 to SAVE-7 | 7.1 |
+| SAVE-1 to SAVE-3, SAVE-5 to SAVE-7 | 7.1 |
+| SAVE-4 | Not in version 1 (priority "Later") |
 | SAVE-8 | 7.4 |
 | SAVE-9 | 7.2 |
 | SAVE-10 | 7.3, 9, 12 |

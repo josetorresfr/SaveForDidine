@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+/* Provisional colours, taken from Didine's pictures. Lot 2 replaces them with DESIGN.md. */
+@theme {
+  --color-page: #f2fafa;
+  --color-ink: #12343b;
+  --color-muted: #47646b;
+  --color-brand: #0b6b7d;
+  --color-line: #c9e0e3;
+  --color-danger: #a3262a;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink;
+  }
+}

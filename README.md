@@ -6,7 +6,7 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
-> **Status:** specification stage. There is no application to install yet.
+> **Status:** early development. The server can be installed, with accounts and sign-in only; saving links and images comes later.
 
 ## Why
 
@@ -35,9 +35,23 @@ SaveForDidine gives them a proper home, and saving stays as quick as sharing a m
 | Website | Any current version of Chrome, Edge or Firefox |
 | Server | Self-hosted on Ubuntu with Docker, reachable through a domain name over HTTPS |
 
+## Installing the server
+
+A PowerShell script installs and updates an Ubuntu server from a Windows PC, over SSH:
+
+```powershell
+.\deploy\deploy.ps1 savefordidine.example.org -SshUser ubuntu -Build
+```
+
+**SSH keys must be set up first:** the private key on the Windows PC, its public key on the Ubuntu server. The
+[installation guide](deploy/README.md#ssh-keys) explains how, with the other requirements.
+
 ## Documentation
 
+- [Installation guide](deploy/README.md)
 - [Functional specification](specifications/functional-specification.md)
+- [Technical design](specifications/technical-design.md)
+- [Rollout plan](specifications/rollout-plan.md)
 - [Initial request](initial_prompt.md)
 
 <p align="center">
