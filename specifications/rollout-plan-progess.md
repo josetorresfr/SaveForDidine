@@ -12,7 +12,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 
 | Lot | State | Finished on | Main thing left |
 |---|---|---|---|
-| 0. Decisions and tools | In progress | | First run of the checks on GitHub, signing key backup, application id |
+| 0. Decisions and tools | In progress | | Signing key backup, application id |
 | 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
 | 2. Look and feel | To do | | |
 | 3. Library on the web | To do | | |
@@ -22,7 +22,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 7. MCP and OAuth | To do | | |
 | 8. Acceptance | To do | | |
 
-**Next:** finish trials A and B on a real phone (steps below), and commit the work in a pull request.
+**Next:** finish trials A and B on a real phone (steps below), back up the signing key, and merge [the pull request](https://github.com/josetorresfr/SaveForDidine/pull/1).
 
 ## Lot 0: decisions and tools
 
@@ -32,11 +32,11 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | Choose the application id | To do | Proposed: `com.savefordidine.app`. Needed before the first APK on Didine's phone |
 | Confirm and back up the signing key | To do | José |
 | Folder structure and `.gitignore` | Done | |
-| GitHub Actions | Written, never run | Runs on a pull request or a push to `main` |
+| GitHub Actions | Done | Secrets, server, website, Android and full stack. Runs on a pull request or a push to `main` |
 
 **Finished when:**
 
-- [ ] a push runs the checks successfully
+- [x] a push runs the checks successfully
 - [ ] the signing key can be read with `keytool` from its backup copy
 
 ## Lot 1: foundation and sign-in
@@ -106,10 +106,11 @@ Known limit, for lot 4: after signing out, the browser may still remember the pe
 
 ## Last checks
 
-Run on the development PC on 2026-12-20.
+Run on 2026-12-20, on the development PC unless stated otherwise.
 
 | Check | Result |
 |---|---|
+| **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | Server tests, style and format | 31 passed |
 | Website tests, style and types | 9 passed |
 | End-to-end checks on the running stack | 17 passed, 15 skipped |
@@ -117,9 +118,9 @@ Run on the development PC on 2026-12-20.
 | Android unit tests and lint | 9 passed, no lint error |
 | Android on the emulator | Link and image saved, text without a link and a private file refused, listed in the share menu. |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
-| Secret scan | No leak in the committed history. The work not yet committed was not scanned |
+| Secret scan | No leak in the files or the history |
 
-The 15 skipped checks need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions is set up to run all of them.
+The 15 checks skipped on the PC need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions runs all of them.
 
 ## History
 
@@ -135,3 +136,4 @@ The 15 skipped checks need other settings: 14 check that the administration cons
 | 2026-12-20 | Trial B started: sign-in written in the trial application, not fully tested |
 | 2026-12-20 | Trial application 0.2: launcher icon made from the favicon picture, sign-in always visible above the list |
 | 2026-12-20 | First sign-in from the Android application to the deployed server, on an emulator |
+| 2026-12-20 | Pull request opened for lots 0 and 1. First run of the GitHub checks: all five passed |
