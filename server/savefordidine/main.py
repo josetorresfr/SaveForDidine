@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -7,7 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 from sqlalchemy import text
 
-from . import apk
+from . import apk, mcp_search
 from .accounts import Accounts, get_accounts
 from .db import User
 from .deps import Claims, CurrentUser, Db
@@ -130,11 +132,26 @@ def _invalid_request(_: Request, e: RequestValidationError) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
-    get_settings()  # fail now, not at the first request
+    settings = get_settings()  # fail now, not at the first request
+    search = mcp_search.build(settings) if settings.mcp_enabled else None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # The start-up code of a mounted application does not run: the MCP sessions are started here
+        if search is None:
+            yield
+            return
+        async with search.session_manager.run():
+            yield
+
     app = FastAPI(title="SaveForDidine", openapi_url="/api/openapi.json", docs_url=None, redoc_url=None)
+    app.router.lifespan_context = lifespan
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.include_router(router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
     app.include_router(apk.router, prefix="/api/v1")
+    if search is not None:  # while off, /mcp is "not found" like any unknown address
+        app.mount("/", mcp_search.http_app(search, settings))
+        log.info("search by AI assistants is on")
     return app

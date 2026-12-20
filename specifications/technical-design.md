@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
 | Based on | [Functional specification](functional-specification.md) 0.13 |
@@ -196,19 +196,21 @@ sequenceDiagram
 | Topic | Design |
 |---|---|
 | Role | The MCP endpoint only verifies tokens. Keycloak signs people in and issues tokens |
-| Scope | `mcp:search`, an optional Keycloak scope that adds the MCP address as audience |
+| Scope | `mcp:search`, an optional Keycloak scope that adds the MCP address as audience. The client may also ask for `offline_access`, as the MCP SDK does when Keycloak offers it, so that Didine does not sign in again each day |
 | Audience check | Done by the SDK, with `validate_token_resource=True` set explicitly, as it is not yet the default |
-| Assistants | Pre-registered client `savefordidine-ai` |
+| Assistants | Pre-registered public client `savefordidine-ai`, with PKCE and consent. Its return addresses are in `AI_REDIRECT_URIS`; it is disabled while the search is off |
+| Discovery | nginx serves the authorization server metadata at the addresses of RFC 8414 and OpenID Connect, taken from Keycloak; other `/.well-known/` addresses are "not found" |
 | Automatic registration | Off. If an assistant requires it, it is opened only for named hosts |
 | Experimental Keycloak features | Not used. Client ID metadata documents and resource indicators are still marked experimental in its documentation |
 | Host and origin | Limited to the public domain, against DNS rebinding |
-| Rate | Limited per person |
+| Rate | 30 searches a minute per person |
+| Sessions | Stateless: each request carries its token, and a restart of the API loses nothing |
 
 The SDK's session manager must be started by FastAPI's own start-up code, because the start-up code of a mounted application does not run.
 
 ### 5.3 Privacy
 
-When Didine uses an assistant, the results it requests leave the server and reach that assistant's provider. The consent page says so. Titles, notes and addresses come from outside websites, so the tool presents them as data, not as instructions.
+When Didine uses an assistant, the results it requests leave the server and reach that assistant's provider. The consent page says so, in French and English. The tool returns titles, addresses, notes, group names and dates, never image files. Titles, notes and addresses come from outside websites, so the tool presents them as data, not as instructions.
 
 ## 6. Data model
 

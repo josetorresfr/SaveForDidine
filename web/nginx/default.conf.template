@@ -117,6 +117,33 @@ server {
         proxy_pass $oauth2;
     }
 
+    # --- Search by an AI assistant (MCP). The API answers "not found" while it is off.
+    # A proxy_set_header here replaces all of those above: Host is given again, as in /api/
+    location = /mcp {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header Cookie "";
+        proxy_buffering off;
+        proxy_pass $api;
+    }
+    location = /.well-known/oauth-protected-resource/mcp {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header Cookie "";
+        proxy_pass $api;
+    }
+    # Where an assistant looks for the sign-in server, as RFC 8414 and OpenID Connect place it
+    location = /.well-known/oauth-authorization-server/auth/realms/savefordidine {
+        rewrite ^ /auth/realms/savefordidine/.well-known/oauth-authorization-server break;
+        proxy_pass $keycloak;
+    }
+    location = /.well-known/openid-configuration/auth/realms/savefordidine {
+        rewrite ^ /auth/realms/savefordidine/.well-known/openid-configuration break;
+        proxy_pass $keycloak;
+    }
+    # Anything else there is not a page of the website
+    location /.well-known/ { return 404; }
+
     # --- Keycloak: only the pages people need. The administration console and the master realm stay local,
     # unless SFD_ADMIN_PATHS opens them on a development PC.
     location ~ "^/auth/(realms/savefordidine/|resources/${SFD_ADMIN_PATHS})[^;]*$" {
