@@ -59,7 +59,8 @@ jobs:
 
   stack:
     runs-on: ubuntu-latest
-    env: { COOKIE_REFRESH: 20s }
+    # The search by AI assistants is on here, so that its checks run, with the address of their listener
+    env: { COOKIE_REFRESH: 20s, MCP_ENABLED: "true", AI_REDIRECT_URIS: "http://127.0.0.1:8977/callback" }
     steps:
       - uses: actions/checkout@v4
       - run: python3 deploy/init_env.py

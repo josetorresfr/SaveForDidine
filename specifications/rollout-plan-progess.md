@@ -19,7 +19,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 4. Saving from Android | Built | 2026-12-20 | Signed APK (José's key), and a trial on Didine's phone |
 | 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
 | 6. Previews and updates | Built | 2026-12-20 | The first signed release, and Didine installing an update herself |
-| 7. MCP and OAuth | To do | | |
+| 7. MCP and OAuth | Built | 2026-12-20 | Connecting a real assistant to the deployed server |
 | 8. Acceptance | To do | | |
 
 **Next:** finish trials A and B on a real phone (steps below), back up the signing key, and merge [the pull request](https://github.com/josetorresfr/SaveForDidine/pull/1).
@@ -192,6 +192,22 @@ With 10,000 items on the emulator: received in 25 s, once; a search answers at o
 
 Checked on the development server: a Wikipedia link saved from the phone got its title and photo, on the phone too. With a fake version 0.5 placed in the server's image for the test, the phone showed the notice, "Install" opened the download page, and the website downloaded the file under its version name. The fake version was removed afterwards: the repository has no APK until the first real release.
 
+## Lot 7: MCP and OAuth
+
+| Work | State | Notes |
+|---|---|---|
+| MCP endpoint with the official SDK, off by default | Done | mcp 2.4.0, at `/mcp`. While off, every MCP address is "not found" |
+| OAuth sign-in through Keycloak, with a consent page | Done | Client `savefordidine-ai`, scope `mcp:search`. The consent text is in French and English |
+| Read-only tool `search_items` | Done | Same results as the search box, Trash excluded. 30 searches a minute per person |
+| Connection of a first AI assistant | Done in tests | The official MCP client goes through the whole chain against the real Keycloak. Connecting Claude needs the deployed server, with HTTPS |
+
+**Finished when:**
+
+- [x] the assistant finds only the items of the person who signed in: checked by the server tests and by the end-to-end test
+- [x] its token is refused by the rest of the API, and the website's and phone's tokens are refused by the search
+
+To turn it on in production and connect Claude: [deployment guide](../deploy/README.md#search-by-an-ai-assistant). The GitHub checks turn it on, so that its end-to-end checks run.
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -199,9 +215,9 @@ Run on 2026-12-20, on the development PC unless stated otherwise.
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
-| Server tests, style and format | 126 passed |
+| Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
-| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 31 passed, 15 skipped |
+| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
 | Android unit tests and lint | 35 passed, no lint error |
 | Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
@@ -230,3 +246,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 4: the Android application saves links and images, offline too, and sends them to the server |
 | 2026-12-20 | Lot 5: the Android application offers the functions of the website, in both languages and the three themes |
 | 2026-12-20 | Lot 6: link previews, the download page and the new-version notice |
+| 2026-12-20 | Lot 7: search by an AI assistant through MCP, off by default |

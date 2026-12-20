@@ -51,6 +51,49 @@ role=$(kcadm get "clients/$management/roles/manage-users" -r "$REALM" --fields i
 kcadm create "clients/$id/scope-mappings/clients/$management" -r "$REALM" -b "[$role]"
 echo "[setup] account client aligned"
 
+# Search by an AI assistant (design section 5), only when the administrator turns it on (AI-3).
+# The scope mcp:search adds the MCP address as the only audience: these tokens open nothing else, and the
+# tokens of the website and the phone do not open the search. Didine is asked to consent (AI-4).
+id=$(kcadm get clients -r "$REALM" -q clientId=savefordidine-ai --fields id --format csv --noquotes | head -n 1)
+if [ "${SFD_MCP_ENABLED:-false}" != "true" ]; then
+  if [ -n "$id" ]; then kcadm update "clients/$id" -r "$REALM" -s enabled=false; fi
+  echo "[setup] AI assistants: off"
+else
+  scope=$(kcadm get client-scopes -r "$REALM" --fields id,name --format csv --noquotes | grep ',mcp:search$' | cut -d, -f1 || true)
+  if [ -z "$scope" ]; then
+    scope=$(kcadm create client-scopes -r "$REALM" -i -s name=mcp:search -s protocol=openid-connect)
+  fi
+  kcadm update "client-scopes/$scope" -r "$REALM" -s "description=Search in SaveForDidine" \
+    -s 'attributes."display.on.consent.screen"=true' -s 'attributes."include.in.token.scope"=true' \
+    -s 'attributes."consent.screen.text"=${mcpSearchConsent}'
+  # Rewritten each time, so that it follows PUBLIC_URL
+  for old in $(kcadm get "client-scopes/$scope/protocol-mappers/models" -r "$REALM" --fields id --format csv --noquotes); do
+    kcadm delete "client-scopes/$scope/protocol-mappers/models/$old" -r "$REALM"
+  done
+  kcadm create "client-scopes/$scope/protocol-mappers/models" -r "$REALM" -b '{"name": "audience mcp",
+    "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": {
+    "included.custom.audience": "'"$SFD_PUBLIC_URL"'/mcp", "access.token.claim": "true",
+    "id.token.claim": "false", "introspection.token.claim": "true"}}'
+
+  redirects=$(printf '"%s",' ${SFD_AI_REDIRECT_URIS:-})
+  if [ -z "$id" ]; then
+    id=$(kcadm create clients -r "$REALM" -i -s clientId=savefordidine-ai \
+      -s 'defaultClientScopes=["basic"]' -s 'optionalClientScopes=["mcp:search","offline_access"]')
+  fi
+  kcadm update "clients/$id" -r "$REALM" -s enabled=true -s 'name=${aiClientName}' \
+    -s "description=AI assistants, for searching with MCP" -s publicClient=true -s consentRequired=true \
+    -s fullScopeAllowed=false -s standardFlowEnabled=true -s implicitFlowEnabled=false \
+    -s directAccessGrantsEnabled=false -s serviceAccountsEnabled=false -s 'webOrigins=[]' \
+    -s 'attributes."pkce.code.challenge.method"=S256' -s "redirectUris=[${redirects%,}]"
+  # Assistants ask for offline_access, so that Didine does not sign in again each day; an administrator
+  # revokes it in Keycloak, under Users, Sessions
+  offline=$(kcadm get client-scopes -r "$REALM" --fields id,name --format csv --noquotes | grep ',offline_access$' | cut -d, -f1)
+  for optional in "$scope" "$offline"; do
+    kcadm update "clients/$id/optional-client-scopes/$optional" -r "$REALM"
+  done
+  echo "[setup] AI assistants: on, for ${SFD_AI_REDIRECT_URIS:-no address}"
+fi
+
 # Last step: it changes the issuer of the master realm, so the session above stops working.
 # Administrators then sign in on the local address, never on the public one.
 kcadm update realms/master -s "attributes.frontendUrl=$KC_HOSTNAME_ADMIN"

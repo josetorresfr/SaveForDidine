@@ -16,6 +16,8 @@ x-keycloak-env: &keycloak-env
   SFD_PUBLIC_URL: ${PUBLIC_URL:?run init_env.py first}
   SFD_WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?run init_env.py first}
   SFD_ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:?missing in .env, see README.md}
+  SFD_MCP_ENABLED: ${MCP_ENABLED:-false}
+  SFD_AI_REDIRECT_URIS: ${AI_REDIRECT_URIS-https://claude.ai/api/mcp/auth_callback https://claude.com/api/mcp/auth_callback}
 
 services:
   web:
@@ -44,6 +46,8 @@ services:
       OIDC_JWKS_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/certs
       KEYCLOAK_URL: http://keycloak:8080/auth
       ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET}
+      PUBLIC_URL: ${PUBLIC_URL}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
     read_only: true
     tmpfs: [/tmp]
     volumes: ["images:/data"]

@@ -97,6 +97,21 @@ ssh -L 8195:127.0.0.1:8195 user@server
 3. Empty `KEYCLOAK_ADMIN_PASSWORD` in `.env` and run `docker compose up -d`.
 4. In the `savefordidine` realm, create one user per person, with a temporary password.
 
+## Search by an AI assistant
+
+Off by default: `/mcp` then answers "not found". An assistant connected to it can only search, and only in the library of the person who signed in; that person sees a consent page which says that the results are sent to the assistant's provider. [Technical design](../specifications/technical-design.md), section 5.
+
+To turn it on:
+
+1. In `.env`, set `MCP_ENABLED=true`. `AI_REDIRECT_URIS` lists where assistants come back after the consent, separated by spaces; it already has Claude's.
+2. Keycloak is changed by the setup step, which needs an administrator: put your own administrator's name and password in `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD`.
+3. Run `docker compose up -d`. The log of `keycloak-setup` ends with `AI assistants: on`.
+4. Empty `KEYCLOAK_ADMIN_PASSWORD` again.
+
+To connect Claude, add a custom connector with the address `https://<your address>/mcp`, and in its advanced settings the OAuth client ID `savefordidine-ai`, without a secret. Another assistant needs its return address in `AI_REDIRECT_URIS`, then the same steps.
+
+To turn it off, set `MCP_ENABLED=false` and follow steps 2 to 4: the assistants' client is disabled. Access that was already given lasts until its session ends; to end it at once, sign out the person in the administration console (Users, then Sessions).
+
 ## Backup
 
 On the server, `backup.sh` copies both databases and the images while everything keeps running, and keeps the last 14

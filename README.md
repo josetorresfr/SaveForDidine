@@ -6,7 +6,7 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
-> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant connection comes next.
+> **Status:** early development. The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
 
 ## Why
 
