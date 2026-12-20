@@ -92,7 +92,7 @@ export function GroupsPage() {
         <ul className="divide-y divide-line rounded-card bg-surface shadow-sm">
           {all.map((g, i) => (
             <li key={g.id} className="flex items-center gap-1 py-1 pr-1 pl-4">
-              <Link to={`/?group=${g.id}`} className="mr-auto min-w-0 truncate py-2 font-medium underline-offset-4 hover:underline">
+              <Link to={`/?group=${g.id}`} className="mr-auto min-w-0 py-2 font-medium break-words underline-offset-4 hover:underline">
                 {g.name} <span className="text-sm font-normal text-muted">({g.count})</span>
               </Link>
               <button type="button" className={quiet} disabled={i === 0 || order.isPending} aria-label={t("moveUp", { name: g.name })} onClick={() => move(i, i - 1)}>
