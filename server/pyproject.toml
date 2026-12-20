@@ -1,0 +1,38 @@
+[project]
+name = "savefordidine"
+version = "0.1.0"
+description = "SaveForDidine server: API for the website and the Android application"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
+    "httpx>=0.28",
+    "psycopg[binary]>=3.3",
+    "pydantic-settings>=2.4",
+    "pyjwt[crypto]>=2.15",
+    "sqlalchemy>=2.1",
+    "uvicorn>=0.58",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.9"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["B008"] # Depends() as a default value is the FastAPI idiom
+
+[tool.ruff.lint.isort]
+known-first-party = ["savefordidine"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

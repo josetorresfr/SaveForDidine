@@ -1,0 +1,11 @@
+* text=auto
+# Run inside Linux containers: CRLF would break them
+*.sh text eol=lf
+*.template text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.webp binary
+*.apk binary
+*.jar binary

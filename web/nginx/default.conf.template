@@ -1,0 +1,113 @@
+# Entry point of the server: website, API, sign-in. Variables starting with SFD_ are filled in at start-up.
+
+map $http_x_forwarded_proto $sfd_proto { default $scheme; https https; }
+
+# A change sent through the cookie must come from our own pages.
+map "$request_method $http_origin" $sfd_foreign_write {
+    default 1;
+    "~^(GET|HEAD) " 0;
+    "POST ${SFD_PUBLIC_URL}" 0;
+    "PUT ${SFD_PUBLIC_URL}" 0;
+    "PATCH ${SFD_PUBLIC_URL}" 0;
+    "DELETE ${SFD_PUBLIC_URL}" 0;
+}
+
+# oauth2-proxy renews its cookie while checking it, in several parts when it is large.
+map $sfd_c $sfd_set_c { "" ""; default "sfd_session=$sfd_c; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
+map $sfd_c0 $sfd_set_c0 { "" ""; default "sfd_session_0=$sfd_c0; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
+map $sfd_c1 $sfd_set_c1 { "" ""; default "sfd_session_1=$sfd_c1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
+map $sfd_c2 $sfd_set_c2 { "" ""; default "sfd_session_2=$sfd_c2; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
+
+server {
+    listen 8080;
+    server_tokens off;
+    absolute_redirect off;
+    root /usr/share/nginx/html;
+    client_max_body_size 21m;
+    large_client_header_buffers 4 16k;
+
+    # Docker's DNS: a container that restarts with another address is found again
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api http://api:8000;
+    set $keycloak http://keycloak:8080;
+    set $oauth2 http://oauth2-proxy:4180;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $sfd_proto;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffer_size 32k;
+    proxy_buffers 8 32k;
+    proxy_busy_buffers_size 64k;
+
+    include /etc/nginx/security-headers.conf;
+
+    # --- Website
+    location / { try_files $uri /index.html; }
+    location = /index.html {
+        add_header Cache-Control no-cache always;
+        include /etc/nginx/security-headers.conf;
+    }
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        include /etc/nginx/security-headers.conf;
+    }
+
+    # --- API for the phone: a token, never a cookie
+    location /api/ {
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie "";
+        proxy_pass $api;
+    }
+
+    # --- The same API for the website: the cookie is checked, then replaced by its token
+    location /webapi/ {
+        if ($sfd_foreign_write) { return 403; }
+        auth_request /_session;
+        auth_request_set $sfd_token $upstream_http_x_auth_request_access_token;
+        auth_request_set $sfd_c $upstream_cookie_sfd_session;
+        auth_request_set $sfd_c0 $upstream_cookie_sfd_session_0;
+        auth_request_set $sfd_c1 $upstream_cookie_sfd_session_1;
+        auth_request_set $sfd_c2 $upstream_cookie_sfd_session_2;
+        add_header Set-Cookie $sfd_set_c;
+        add_header Set-Cookie $sfd_set_c0;
+        add_header Set-Cookie $sfd_set_c1;
+        add_header Set-Cookie $sfd_set_c2;
+        add_header Cache-Control "private, no-cache" always;
+        include /etc/nginx/security-headers.conf;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "Bearer $sfd_token";
+        rewrite ^/webapi/(.*)$ /api/$1 break;
+        proxy_pass $api;
+    }
+    location = /_session {
+        internal;
+        rewrite ^ /oauth2/auth break;
+        proxy_pass $oauth2;
+        proxy_pass_request_body off;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header Content-Length "";
+        # a token sent by the caller must never replace the session
+        proxy_set_header Authorization "";
+    }
+    location /oauth2/ {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Auth-Request-Redirect $arg_rd;
+        proxy_pass $oauth2;
+    }
+
+    # --- Keycloak: only the pages people need. The administration console and the master realm stay local,
+    # unless SFD_ADMIN_PATHS opens them on a development PC.
+    location ~ "^/auth/(realms/savefordidine/|resources/${SFD_ADMIN_PATHS})[^;]*$" {
+        add_header X-Content-Type-Options nosniff always;  # Keycloak sends its own content policy
+        proxy_pass $keycloak;
+    }
+    location /auth { return 404; }
+}

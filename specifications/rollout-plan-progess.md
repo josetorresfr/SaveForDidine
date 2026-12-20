@@ -1,0 +1,127 @@
+# SaveForDidine: rollout progress
+
+| | |
+|---|---|
+| Last updated | 2026-12-20 |
+| Follows | [Rollout plan](rollout-plan.md) |
+| Updated | Each time work from the plan is done, in the same pull request |
+
+The plan says what each lot must deliver. This file says what is really done. "Done" means built and checked; anything not checked is said so.
+
+## Summary
+
+| Lot | State | Finished on | Main thing left |
+|---|---|---|---|
+| 0. Decisions and tools | In progress | | First run of the checks on GitHub, signing key backup, application id |
+| 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
+| 2. Look and feel | To do | | |
+| 3. Library on the web | To do | | |
+| 4. Saving from Android | To do | | |
+| 5. Full Android application | To do | | |
+| 6. Previews and updates | To do | | |
+| 7. MCP and OAuth | To do | | |
+| 8. Acceptance | To do | | |
+
+**Next:** finish trial A on a real phone (steps below), and commit the work in a pull request.
+
+## Lot 0: decisions and tools
+
+| Work | State | Notes |
+|---|---|---|
+| Approve the specification and the design | Done | Both documents still say "To be reviewed" |
+| Choose the application id | To do | Proposed: `com.savefordidine.app`. Needed before the first APK on Didine's phone |
+| Confirm and back up the signing key | To do | José |
+| Folder structure and `.gitignore` | Done | |
+| GitHub Actions | Written, never run | Runs on a pull request or a push to `main` |
+
+**Finished when:**
+
+- [ ] a push runs the checks successfully
+- [ ] the signing key can be read with `keytool` from its backup copy
+
+## Lot 1: foundation and sign-in
+
+| Work | State | Notes |
+|---|---|---|
+| Docker Compose stack | Done on the PC, without the worker | The worker comes with its first job, in lot 3 or 6 |
+| Keycloak realm, set-up script, clients | Done, without the AI client | Website, Android and "My account" clients exist. The AI client comes in lot 7 |
+| API: token checks, `/server`, `/me`, migrations | Done | |
+| Empty website with sign-in, in two languages | Done | |
+| "My account" page | Done | First name, last name, password. No rules on the choice of a password |
+| Measure the memory | Done | About 0.9 GB at rest, of which 0.75 GB for Keycloak |
+| Provision the server, point the domain name to it | Done | An existing server, shared with another application. The domain name and its HTTPS certificate work |
+| Prepare the server | In progress | Docker, certificate and reverse proxy are ready. Left: waiting system updates and a restart, and SSH without passwords |
+| First deployment, over HTTPS | Done | Behind the reverse proxy already there, so without the `caddy` container. The Keycloak accounts of the development PC were copied, once. No backup yet: test data only |
+| Installation script for other people's servers | Written, not used on a real server | `deploy/deploy.ps1`. Downloading images needs a first release on Docker Hub; until then, `-Build` |
+| Trial A: Android share screen | In progress | Under 2 seconds on an emulator. To be confirmed on a real phone |
+| Trial B: sign-in from a real phone | In progress | Sign-in is written in the trial application, not yet tried to the end |
+
+**Finished when:**
+
+- [ ] José and Didine can sign in from outside the home
+- [x] tests refuse an expired token, a wrong audience and a forged identity header
+- [x] the Keycloak administration console cannot be reached from the internet
+- [ ] both trials have succeeded
+
+### Trial A: where it stands
+
+A minimal application is in `android/`. It receives a link or an image from the share menu, keeps it on the phone and closes at once; a short message confirms the save over the previous application. Its list shows how long each save took. It installs beside the future real application, under the id `com.savefordidine.app.trial`, and sends nothing to a server.
+
+Measured on the Android 17 emulator on 2026-12-20, with a 5 MB image, 8 saves of each kind:
+
+| Time from the share request | Median | Longest |
+|---|---|---|
+| Link, application not running | 1.2 s | 1.5 s |
+| Link, application already running | 0.7 s | 0.9 s |
+| Image, application not running | 1.1 s | 1.3 s |
+| Image, application already running | 0.9 s | 1.0 s |
+
+These are the times until the user is back in the previous application. The content itself is safe on the phone in less than 0.8 s. The first version, which showed its confirmation for about a second before closing, took 1.9 to 3.8 s, on a PC that was also more loaded.
+
+**To finish it, on Didine's phone if possible:**
+
+1. Install `android/app/build/outputs/apk/trial/app-trial.apk`.
+2. Share a link from the browser and a photo from the gallery, five times each. Do it once more after restarting the phone.
+3. Open SaveForDidine and read the "Fermé en" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
+
+**Decided on 2026-12-20:** the user returns at once. Choosing a group while saving (SAVE-4) leaves version 1; items are sorted afterwards, in the library.
+
+**Left for lot 4:** several images at once, HEIC conversion, duplicates, sending to the server.
+
+### Trial B: where it stands
+
+The trial application now has a sign-in part above its list. The user types the server address, then signs in on Keycloak's page in the browser. The tokens are encrypted with a key of the phone. At each opening, the application renews its access and asks the server who is signed in, then shows the dates of the sign-in and of the last successful check. Without a network it stays signed in; only a clear refusal from Keycloak asks for a new sign-in.
+
+On an emulator with the development stack, a wrong address is refused and the sign-in page opens in the browser. **Not checked yet:** the return to the application, the renewal, a restart, a revoked phone and signing out.
+
+Known limit, for lot 4: after signing out, the browser may still remember the person, so signing in again may not ask for the password.
+
+## Last checks
+
+Run on the development PC on 2026-12-20.
+
+| Check | Result |
+|---|---|
+| Server tests, style and format | 31 passed |
+| Website tests, style and types | 9 passed |
+| End-to-end checks on the running stack | 17 passed, 15 skipped |
+| End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
+| Android unit tests and lint | 9 passed, no lint error |
+| Android on the emulator | Link and image saved, text without a link and a private file refused, listed in the share menu. |
+| Secret scan | No leak in the committed history. The work not yet committed was not scanned |
+
+The 15 skipped checks need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions is set up to run all of them.
+
+## History
+
+| Date | What changed |
+|---|---|
+| 2026-12-20 | File created. Lots 0 and 1 in progress; the part of lot 1 that runs on the PC is built, and not committed yet |
+| 2026-12-20 | Password rules removed from the specification, the design, the realm and the "My account" page. Applied to the Keycloak of the development PC; all checks run again |
+| 2026-12-20 | Trial A started: minimal Android application, its tests and a GitHub Actions job. Compose stays at 2026.09.00, because later versions need a newer Android platform than the one installed |
+| 2026-12-20 | Decision: return at once after a save, without a group choice. Specification 0.12, design 0.6 and plan 0.4 changed; trial application changed and measured again |
+| 2026-12-20 | Server ready, checked from outside: it answers over HTTPS, without the application yet |
+| 2026-12-20 | First deployment on the server, checked from outside, administration console included. The other application on the server still runs |
+| 2026-12-20 | Public installation script from Windows over SSH, and release script for Docker Hub. Nothing is published yet |
+| 2026-12-20 | Trial B started: sign-in written in the trial application, not fully tested |
+| 2026-12-20 | Trial application 0.2: launcher icon made from the favicon picture, sign-in always visible above the list |
