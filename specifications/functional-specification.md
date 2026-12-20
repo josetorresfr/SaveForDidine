@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.9, draft |
+| Version | 0.10, draft |
 | Date | 2026-12-20 |
 | Status | To be reviewed; open questions in section 11 |
 | Source | [`initial_prompt.md`](../initial_prompt.md) |
@@ -39,6 +39,8 @@ Each person has their own account and their own library, which other users canno
 | Server on Ubuntu, deployed with Docker | Publishing on the Play Store |
 | URLs and images | Video, PDF, text notes and other formats |
 | Groups, deletion, search [A] | Sharing between users, public links |
+| User management in Keycloak | Account screens in the application |
+| Secure access point for AI assistants, with one search tool | AI chat search itself, to be specified later |
 | | Import of the favorites already sent to WhatsApp |
 
 ## 4. Vocabulary
@@ -108,10 +110,11 @@ If the Trash is not delivered in version 1, DEL-1 must ask for confirmation.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| ACC-1 | Access to the application and website requires signing in. | Must |
+| ACC-1 | Access to the application and website requires signing in, through Keycloak. | Must |
 | ACC-2 | The phone stays signed in until the user signs out or access is revoked. | Must |
-| ACC-3 | Accounts are created by the administrator; there is no public registration [A]. | Must |
-| ACC-4 | The administrator can reset a password and revoke a lost phone. | Should |
+| ACC-3 | All user management is done in Keycloak: creating, disabling and deleting accounts, passwords, sessions. There is no public registration [A]. | Must |
+| ACC-4 | The administrator can reset a password and revoke a lost phone, in Keycloak. | Should |
+| ACC-5 | Each user can change their own password, and turn on two-factor authentication, on their Keycloak account page. | Should |
 | SYNC-1 | A change made on the phone or the website appears on the other when it is next opened or refreshed. | Must |
 | SYNC-2 | Items already loaded on the phone remain listed without a network; images already viewed remain visible. | Should |
 | SYNC-3 | If one item is changed in two places, the latest change wins [A]. | Should |
@@ -130,6 +133,17 @@ The application is distributed as an APK file, in two places: the website, after
 | APK-6 | The application tells the user when a newer version is available on the server [A]. | Should |
 
 Because the repository is public, anyone can obtain the APK. Signing in before the download is a convenience, not a protection: the data is protected by the accounts (section 5.5).
+
+### 5.7 Access for AI assistants
+
+Searching the library by AI chat will be specified later. Version 1 prepares the connection, using the MCP protocol.
+
+| ID | Requirement | Priority |
+|---|---|---|
+| AI-1 | An AI assistant can connect to the server through MCP, after the user signs in and consents (OAuth, through Keycloak). | Must |
+| AI-2 | The assistant can search the user's own library, with the same results as the search box. It cannot add, change or delete anything. | Must |
+| AI-3 | This access is off until the administrator turns it on. | Must |
+| AI-4 | The consent page says that the results are sent to the assistant's provider. | Must |
 
 ## 6. Main scenarios
 
@@ -152,7 +166,8 @@ Because the repository is public, anyone can obtain the APK. Signing in before t
 | Item detail | ✓ | ✓ | Preview, title, note, group, open, delete |
 | Trash | ✓ | ✓ | Restore, empty |
 | Application download | | ✓ | Version, APK, installation instructions |
-| Administration | | ✓ | Accounts and connected phones |
+
+The sign-in page is provided by Keycloak, with the look of SaveForDidine. Account management uses Keycloak's own screens, and its administration console is not reachable from the internet.
 
 Empty, loading, offline and error states must be designed for each screen that can show them.
 
@@ -178,7 +193,7 @@ The request asks for the look and feel to be challenged with the [acceliance-ui-
 
 1. **Impeccable** is the main design skill, used to audit and polish the screens.
 2. **Taste Skill** provides the rules against generic layouts and the checks at 1440, 768 and 390 pixels wide. Two or three artistic directions are proposed before one is chosen.
-3. The chosen colors, typography, spacing and motion are written to a design file at the project root, which applies to Android and web alike. The repository calls it `design.mmd` in its prompts and `DESIGN.md` in its tool comparison; one name must be chosen.
+3. The chosen colors, typography, spacing and motion are written to a design file at the project root, which applies to Android and web alike. It is named `DESIGN.md`.
 4. **shadcn/ui** and **Motion** are its recommended base if the website is built with React. Fluid Functionalism is optional, as its licence is still to be checked.
 5. Showy effects libraries are avoided: the repository itself advises against them in applications.
 
@@ -204,7 +219,8 @@ Figures are proposed targets [A].
 | Sign-in protection | Repeated failed sign-in attempts are slowed down or blocked [A]. |
 | Public repository | The Git repository contains no password, signing key, server configuration or saved content. Secrets are supplied at deployment. |
 | Link previews | The server refuses to fetch addresses on its own private network when building a preview. |
-| Privacy | Data stays on José's server, with no advertising or third-party tracking. Retrieving a preview does contact the saved site. |
+| Privacy | Data stays on José's server, with no advertising or third-party tracking. Two exceptions: retrieving a preview contacts the saved site, and an AI assistant the user has connected receives the results it asks for. |
+| No obfuscation | The code of the server, website and application is delivered without obfuscation. |
 | Speed | The save confirmation appears within 2 seconds, with or without a network. |
 | Volume | The library stays fluid with 10,000 items. |
 | Image size | Up to 20 MB per image; a clear message appears beyond that. |
@@ -226,12 +242,14 @@ Version 1 is accepted when:
 9. every screen and message is available in French and in English;
 10. the APK downloaded from the website after signing in installs on Didine's phone, and a later version installs over it without data loss;
 11. the public repository contains the APK, and no secret in its files or history;
-12. the design review in section 8.2 has been done and its major findings fixed.
+12. the design review in section 8.2 has been done and its major findings fixed;
+13. an AI assistant connects with OAuth and finds only the items of the person who signed in.
 
 ## 11. Open questions
 
 | # | Question | Assumed in this draft | Impact if different |
 |---|---|---|---|
 | Q1 | Which formats should come next? | None decided | Sets the priorities after version 1 |
+| Q2 | What should AI chat search do beyond the search box? | To be specified later | Adds tools to the MCP access |
 
-This question does not block the start of technical design. The technical choices (languages, frameworks, database) belong in a separate document.
+These questions do not block development. The technical choices are in the [technical design](technical-design.md).
