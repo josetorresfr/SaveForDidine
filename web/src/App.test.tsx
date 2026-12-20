@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { BrowserRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import i18n, { browserLanguage } from "./i18n";
@@ -11,7 +12,7 @@ const answer = (status: number, body: unknown = {}) => new Response(JSON.stringi
 function show(fetcher: typeof fetch) {
   vi.stubGlobal("fetch", fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><App /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>);
 }
 
 beforeEach(() => i18n.changeLanguage("fr"));
@@ -37,18 +38,6 @@ test("a visitor is invited to sign in", async () => {
   expect((await screen.findByRole("link", { name: "Se connecter" })).getAttribute("href")).toBe("/oauth2/start?rd=/");
 });
 
-test("the saved language is applied, and a new choice is saved", async () => {
-  const calls: RequestInit[] = [];
-  show(async (_, init) => {
-    if (init) calls.push(init);
-    return answer(200, { name: "Didine", language: init ? "fr" : "en" });
-  });
-  await screen.findByText("Hello Didine!");
-  fireEvent.click(screen.getByRole("button", { name: "fr" }));
-  await screen.findByText("Bonjour Didine !");
-  expect(calls[0]).toMatchObject({ method: "PATCH", body: '{"language":"fr"}' });
-});
-
 test("a server fault is not shown as a sign-out", async () => {
   show(async () => answer(503));
   await screen.findByRole("button", { name: "Réessayer" });
@@ -62,7 +51,7 @@ function showAccount(change: (path: string, body: Record<string, unknown>) => Re
   show(async (url, init) => {
     const path = String(url).replace("/webapi/v1", "");
     if (init?.method) return change(path, JSON.parse(String(init.body)));
-    return answer(200, path === "/me" ? { name: "Didine", language: "fr" } : account);
+    return answer(200, path === "/me" ? { name: "Didine", language: "fr", theme: "garden" } : account);
   });
 }
 
@@ -112,4 +101,22 @@ test("a refusal is explained", async () => {
   showAccount(() => answer(400, { code: "CURRENT_PASSWORD_REFUSED" }));
   await fillPasswords();
   expect((await screen.findByRole("alert")).textContent).toMatch(/mot de passe actuel est incorrect/);
+});
+
+test("the saved look is applied, and new choices are saved one by one", async () => {
+  const sent: unknown[] = [];
+  let me = { name: "Didine", language: "fr", theme: "garden" };
+  showAccount((path, body) => {
+    sent.push([path, body]);
+    me = { ...me, ...body };
+    return answer(200, me);
+  });
+  expect((await screen.findByLabelText<HTMLInputElement>(/Jardin/)).checked).toBe(true);
+  expect(document.documentElement.dataset.theme).toBe("garden");
+  fireEvent.click(screen.getByLabelText(/Album photo/));
+  expect(document.documentElement.dataset.theme).toBe("album");
+  fireEvent.click(screen.getByRole("button", { name: "English" }));
+  await screen.findByText("Preferences");
+  await waitFor(() => expect(sent).toEqual([["/me", { theme: "album" }], ["/me", { language: "en" }]]));
+  expect(screen.getByLabelText<HTMLInputElement>(/Photo album/).checked).toBe(true);
 });

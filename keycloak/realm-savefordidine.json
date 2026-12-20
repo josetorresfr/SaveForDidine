@@ -18,6 +18,7 @@
   "internationalizationEnabled": true,
   "supportedLocales": ["fr", "en"],
   "defaultLocale": "fr",
+  "loginTheme": "savefordidine",
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 2592000,
   "ssoSessionMaxLifespan": 31536000,

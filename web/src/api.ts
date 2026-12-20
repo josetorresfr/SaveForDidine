@@ -1,8 +1,10 @@
 import type { Language } from "./i18n";
+import type { Theme } from "./theme";
 
 export interface Me {
   name: string | null;
   language: Language | null;
+  theme: Theme | null;
 }
 
 export class ApiError extends Error {
@@ -36,7 +38,7 @@ export async function getMe(): Promise<Me | null> {
 const send = <T>(method: string, path: string, body: unknown) =>
   request<T>(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export const saveLanguage = (language: Language) => send<Me>("PATCH", "/me", { language });
+export const savePreferences = (change: { language?: Language; theme?: Theme }) => send<Me>("PATCH", "/me", change);
 
 export interface Names {
   first_name: string;

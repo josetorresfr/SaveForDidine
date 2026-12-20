@@ -10,16 +10,22 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/nunito-sans": "5.3.1",
+    "@fontsource-variable/outfit": "5.3.1",
     "@tanstack/react-query": "5.108.9",
     "i18next": "27.2.15",
+    "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-i18next": "18.0.4"
+    "react-i18next": "18.0.4",
+    "react-router": "8.5.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",

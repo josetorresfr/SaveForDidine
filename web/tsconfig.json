@@ -11,8 +11,7 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client"],
-    "paths": { "@pictures/*": ["../didine-pictures/*"] }
+    "types": ["vite/client", "node"]
   },
   "include": ["src"]
 }

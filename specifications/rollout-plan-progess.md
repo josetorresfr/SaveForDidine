@@ -14,7 +14,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 |---|---|---|---|
 | 0. Decisions and tools | In progress | | Signing key backup, application id |
 | 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
-| 2. Look and feel | To do | | |
+| 2. Look and feel | Built | 2026-12-20 | `DESIGN.md` to be read and approved by José |
 | 3. Library on the web | To do | | |
 | 4. Saving from Android | To do | | |
 | 5. Full Android application | To do | | |
@@ -104,6 +104,20 @@ Checked on an emulator on 2026-12-20: José signed in to the deployed server wit
 
 Known limit, for lot 4: after signing out, the browser may still remember the person, so signing in again may not ask for the password.
 
+## Lot 2: look and feel
+
+| Work | State | Notes |
+|---|---|---|
+| Design skills | Read, not installed | Impeccable and Taste Skill hold written advice only. Their rules were followed; nothing was added to the Claude settings |
+| Artistic directions | Done | Three proposed. José keeps all three: each person chooses on "My account" (ACC-7) |
+| `DESIGN.md`, pictures in the sizes needed | Done | |
+| Keycloak sign-in page, in two languages | Done | Always in Turquoise: nobody is known yet at that point |
+
+**Finished when:**
+
+- [ ] `DESIGN.md` is approved by José
+- [x] text contrast meets WCAG 2.2 AA: a test computes it for the three themes
+
 ## Last checks
 
 Run on 2026-12-20, on the development PC unless stated otherwise.
@@ -137,3 +151,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Trial application 0.2: launcher icon made from the favicon picture, sign-in always visible above the list |
 | 2026-12-20 | First sign-in from the Android application to the deployed server, on an emulator |
 | 2026-12-20 | Pull request opened for lots 0 and 1. First run of the GitHub checks: all five passed |
+| 2026-12-20 | Lot 2: three themes with a choice on "My account", `DESIGN.md`, sign-in page with Didine's portrait |

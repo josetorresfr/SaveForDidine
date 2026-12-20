@@ -24,6 +24,9 @@ fi
 kcadm update "realms/$REALM" -m -b '{"passwordPolicy":""}'
 echo "[setup] no password policy"
 
+kcadm update "realms/$REALM" -s loginTheme=savefordidine
+echo "[setup] sign-in page aligned"
+
 id=$(kcadm get clients -r "$REALM" -q clientId=savefordidine-web --fields id --format csv --noquotes | head -n 1)
 kcadm update "clients/$id" -r "$REALM" \
   -s "secret=$SFD_WEB_CLIENT_SECRET" -s "redirectUris=[\"$SFD_PUBLIC_URL/oauth2/callback\"]"
