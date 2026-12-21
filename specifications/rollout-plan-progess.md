@@ -266,7 +266,7 @@ Run on 2026-12-20, on the development PC, unless stated otherwise; the GitHub ch
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
-| **All five GitHub checks**, on `main` | Passed on every push since the merges (5 runs), the last two with the current GitHub actions and no warning left |
+| **All five GitHub checks**, on `main` | Passed on every push since the merges, checked up to 2026-12-21. No warning since the move to the current GitHub actions |
 | Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
