@@ -14,15 +14,15 @@ The plan says what each lot must deliver. This file says what is really done. "D
 |---|---|---|---|
 | 0. Decisions and tools | In progress | | Signing key backup, application id |
 | 1. Foundation and sign-in | In progress | | Trials A and B, sign-in from outside by both people |
-| 2. Look and feel | To do | | |
-| 3. Library on the web | To do | | |
-| 4. Saving from Android | To do | | |
-| 5. Full Android application | To do | | |
-| 6. Previews and updates | To do | | |
-| 7. MCP and OAuth | To do | | |
-| 8. Acceptance | To do | | |
+| 2. Look and feel | Built | 2026-12-20 | `DESIGN.md` to be read and approved by José |
+| 3. Library on the web | Built | 2026-12-20 | José's trial on test data, nightly backup on the server |
+| 4. Saving from Android | Built | 2026-12-20 | Signed APK (José's key), and a trial on Didine's phone |
+| 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
+| 6. Previews and updates | Built | 2026-12-20 | The first signed release, and Didine installing an update herself |
+| 7. MCP and OAuth | Built | 2026-12-20 | Connecting a real assistant to the deployed server |
+| 8. Acceptance | Built | 2026-12-20 | The points only José and Didine can check: real phone, signed APK, deployed server |
 
-**Next:** finish trials A and B on a real phone (steps below), back up the signing key, and merge [the pull request](https://github.com/josetorresfr/SaveForDidine/pull/1).
+**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone and the first signed APK. Lots 2 to 8 are deployed on the server since 2026-12-21, with the search by AI assistants off. The pull request for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) is still open; lots 2 to 8 are on the branch `lots-2-to-8`.
 
 ## Lot 0: decisions and tools
 
@@ -82,11 +82,11 @@ These are the times until the user is back in the previous application. The cont
 
 1. Install `android/app/build/outputs/apk/trial/app-trial.apk`.
 2. Share a link from the browser and a photo from the gallery, five times each. Do it once more after restarting the phone.
-3. Open SaveForDidine and read the "Fermé en" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
+3. With the phone connected to the PC, run `adb logcat -d -s Share` and read the "closed in" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
 
 **Decided on 2026-12-20:** the user returns at once. Choosing a group while saving (SAVE-4) leaves version 1; items are sorted afterwards, in the library.
 
-**Left for lot 4:** several images at once, HEIC conversion, duplicates, sending to the server.
+Several images at once, HEIC conversion, duplicates and sending to the server were added in lot 4. The list no longer shows the times: they are in the Android log, under the tag `Share`.
 
 ### Trial B: where it stands
 
@@ -96,29 +96,184 @@ Checked on an emulator on 2026-12-20: José signed in to the deployed server wit
 
 **Still to check:**
 
-- [ ] still signed in after closing the application, and after more than 5 minutes (renewal)
-- [ ] still signed in without a network
-- [ ] signing out
+- [x] still signed in after closing the application, and after more than 5 minutes (renewal): emulator, 2026-12-20
+- [x] still signed in without a network: emulator, 2026-12-20
+- [x] signing out: emulator, 2026-12-20
 - [ ] a phone revoked in Keycloak must sign in again
 - [ ] on a real phone: still signed in after a restart and several days
 
-Known limit, for lot 4: after signing out, the browser may still remember the person, so signing in again may not ask for the password.
+Since lot 4, signing in always asks for the password, even if the browser remembers the person.
+
+## Lot 2: look and feel
+
+| Work | State | Notes |
+|---|---|---|
+| Design skills | Read, not installed | Impeccable and Taste Skill hold written advice only. Their rules were followed; nothing was added to the Claude settings |
+| Artistic directions | Done | Three proposed. José keeps all three: each person chooses on "My account" (ACC-7) |
+| `DESIGN.md`, pictures in the sizes needed | Done | |
+| Keycloak sign-in page, in two languages | Done | Always in Turquoise: nobody is known yet at that point |
+
+**Finished when:**
+
+- [ ] `DESIGN.md` is approved by José
+- [x] text contrast meets WCAG 2.2 AA: a test computes it for the three themes
+
+## Lot 3: library on the web
+
+| Work | State | Notes |
+|---|---|---|
+| Items: API, list, filters, search, detail, editing | Done | |
+| Opening links and images | Done | Images open on the whole screen, with zoom |
+| Adding a link or images from the website | Done | Several images at once |
+| Duplicates | Done | Found again, or brought back from the Trash |
+| Groups | Done | |
+| Deletion and Trash | Done | With "Undo" after a deletion |
+| Worker | Done | Cleans the Trash after 30 days, and the files |
+| Backup and restore scripts | Done | Not installed on the server yet, and no destination on another machine (T3) |
+
+**Finished when:**
+
+- [ ] José uses the website for real sorting on test data
+- [x] one account can never see another account's items, as proven by tests
+- [x] the library stays fluid with 10,000 generated items: answers in less than 50 ms, 60 images per second while scrolling, on the development PC
+- [ ] a backup has been restored on another machine. Done in a second, separate installation on the same PC: accounts, links and images intact
+
+## Lot 4: saving from Android
+
+| Work | State | Notes |
+|---|---|---|
+| Sign-in with the server address | Done | |
+| Saving links, images, several images, text containing a link | Done | HEIC photos become JPEG |
+| Saving offline, sending later, once only | Done | Also what is shared before the first sign-in |
+| Simple list, opening an item | Done | Shows what is waiting or refused |
+| Signed APK in the repository | To do | Needs José's signing key. The build is ready: [android/README.md](../android/README.md) |
+
+**Finished when**, on Didine's phone (checked on an emulator only, with the development server):
+
+- [ ] a link and an image are each saved in under 2 seconds, with and without a network. On the emulator: closed after 0.1 to 0.4 s for a link, 0.4 to 1.3 s for images
+- [ ] an item saved in airplane mode reaches the server once only, even after a phone restart. On the emulator: two images, sent after the restart without opening the application
+- [ ] the items appear on the PC. On the emulator: they reach the server
+
+With the application and its `trial` build on the same phone, Android asks which one to use at the end of the sign-in. Keep only one.
+
+## Lot 5: full Android application
+
+| Work | State | Notes |
+|---|---|---|
+| Synchronisation in both directions, and conflicts | Done | Changes waiting on the phone are sent first; the latest change wins |
+| Groups, filters, search, editing | Done | Groups need a network, as the design says |
+| Deletion and Trash | Done | With "Undo" |
+| Sending an item to another application | Done | Also: saving an image in the phone's photos |
+| French and English, change of language | Done | The language and the look follow the account, so they are the same on the website |
+| Three themes | Done | Same colours as the website, checked by a test, and the same fonts |
+
+**Finished when:**
+
+- [x] the phone and the PC offer the same functions. Names and passwords are changed on the website only: the phone opens it
+- [x] an update over the lot 4 version loses nothing: a test opens a lot 4 database holding an item not sent yet
+
+With 10,000 items on the emulator: received in 25 s, once; a search answers at once. Scrolling is not smooth there, but the emulator has no graphics acceleration: Android's own Settings application is not smooth either (57 ms per image against 85 ms). To check on a real phone.
+
+## Lot 6: previews and updates
+
+| Work | State | Notes |
+|---|---|---|
+| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs |
+| Protection of the private network | Done | Every address of a name is checked, IPv4 and IPv6, including IPv4 hidden in IPv6. The connection goes to the address checked, and each redirect is checked again |
+| Download page, after signing in | Done | Version, what is new, the SHA-256 and the steps to install, in French and English |
+| Notice of a new version in the application | Done | Once each time the application starts; "Install" opens the download page |
+| Publishing a release | Done | `apk/publish.py` |
+
+**Finished when:**
+
+- [x] a preview never blocks a save: the save answers first, and the worker comes after
+- [x] addresses on the private network are refused by tests: 31 kinds of address, redirects included
+- [ ] Didine installs an update by herself from the website: needs the first signed release, made on José's PC with his key
+
+Checked on the development server: a Wikipedia link saved from the phone got its title and photo, on the phone too. With a fake version 0.5 placed in the server's image for the test, the phone showed the notice, "Install" opened the download page, and the website downloaded the file under its version name. The fake version was removed afterwards: the repository has no APK until the first real release.
+
+## Lot 7: MCP and OAuth
+
+| Work | State | Notes |
+|---|---|---|
+| MCP endpoint with the official SDK, off by default | Done | mcp 2.4.0, at `/mcp`. While off, every MCP address is "not found" |
+| OAuth sign-in through Keycloak, with a consent page | Done | Client `savefordidine-ai`, scope `mcp:search`. The consent text is in French and English |
+| Read-only tool `search_items` | Done | Same results as the search box, Trash excluded. 30 searches a minute per person |
+| Connection of a first AI assistant | Done in tests | The official MCP client goes through the whole chain against the real Keycloak. Connecting Claude needs the deployed server, with HTTPS |
+
+**Finished when:**
+
+- [x] the assistant finds only the items of the person who signed in: checked by the server tests and by the end-to-end test
+- [x] its token is refused by the rest of the API, and the website's and phone's tokens are refused by the search
+
+To turn it on in production and connect Claude: [deployment guide](../deploy/README.md#search-by-an-ai-assistant). The GitHub checks turn it on, so that its end-to-end checks run.
+
+## Lot 8: acceptance
+
+| Work | State | Notes |
+|---|---|---|
+| Design review and its major findings | Done | [Design review](design-review.md): 2 P1 and 1 P2 found and fixed, 3 P3 kept on purpose |
+| Installation on a clean Ubuntu machine, following the documentation alone | Done, in a container | See below. It found a real gap, fixed |
+| Restoring a backup on that machine | Done | Account, group, item and image file all came back; the image is identical |
+| The 13 acceptance points | 9 met, 4 need José or Didine | Table below |
+| Final README and installation guide | Done | The guide now says how to install Docker on a new server |
+
+### The clean Ubuntu machine
+
+Ubuntu 24.04 with nothing on it, in a privileged container on the PC, with Docker installed by Docker's own script as
+the guide now says. The steps of `deploy.ps1` ran by hand inside it, with the same commands and the same file list, then
+`backup.sh` and `restore.sh` exactly as the guide gives them.
+
+**Found and fixed:**
+
+- `deploy.ps1 -Build` did not send the `apk` folder, which the API image has needed since lot 6: the build failed on
+  any new server. The script now sends it
+- In `.env.example`, the value of `AI_REDIRECT_URIS` holds a space and was not quoted: reading `.env` from a shell
+  failed. It is quoted now
+
+**How it differs from a real server:** no SSH and no DNS name, so `deploy.ps1` itself did not run, only its commands;
+the site was reached on its local port as a reverse proxy would, so Caddy and the HTTPS certificate were not part of
+the test. Both were already checked on the real server in lot 1.
+
+### The 13 acceptance points
+
+From [section 10 of the specification](functional-specification.md#10-version-1-acceptance).
+
+| # | Point | State | Proof, or what is left |
+|---|---|---|---|
+| 1 | Link and image saved through the share menu | Met on the emulator | Lot 4. Trial A on a real phone is still José's |
+| 2 | Saved in airplane mode, sent once after reconnection | Met on the emulator | Lot 4, with a restart in the middle; unit tests for the queue |
+| 3 | Saved over the mobile network, seen on the PC | **José** | Needs a real phone on the mobile network and the deployed server |
+| 4 | Group created, filled, renamed, deleted, no item lost | Met | End-to-end tests; lot 5 on the emulator |
+| 5 | Deleted on one side, gone on the other | Met | Lot 5 on the emulator, in both directions |
+| 6 | Clean Ubuntu, documentation alone | Met, in a container | Above |
+| 7 | A backup restored | Met | Above |
+| 8 | Nothing without signing in, or from another account | Met | Server tests and end-to-end tests, the phone's, the website's and the assistant's tokens included |
+| 9 | Every screen and message in French and English | Met | A test compares the two languages of the website; Android lint refuses a missing translation |
+| 10 | The APK installs on Didine's phone, and a later one over it | **José and Didine** | Needs the APK signed with José's key |
+| 11 | The APK in the repository, and no secret | **Half met** | No secret in the history or the tracked files. The signed APK is still to be published, by José with `apk/publish.py` |
+| 12 | Design review done, major findings fixed | Met | [Design review](design-review.md) |
+| 13 | An AI assistant connects with OAuth and finds only its person's items | Met in tests | The official MCP client against the real Keycloak. Connecting Claude needs the deployed server |
+
+**Finished when** the 13 points are met: version 1 is ready on the development side, and waits for points 3, 10 and
+11, then the deployment.
 
 ## Last checks
 
-Run on 2026-12-20, on the development PC unless stated otherwise.
+Run on 2026-12-20, on the development PC unless stated otherwise. The Android checks ran again after the lot 8 fix: 35 passed, no lint error.
 
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
-| Server tests, style and format | 31 passed |
-| Website tests, style and types | 9 passed |
-| End-to-end checks on the running stack | 17 passed, 15 skipped |
+| Server tests, style and format | 133 passed |
+| Website tests, style and types | 12 passed |
+| Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
+| Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on; run again after the lot 8 fixes |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
-| Android unit tests and lint | 9 passed, no lint error |
-| Android on the emulator | Link and image saved, text without a link and a private file refused, listed in the share menu. |
+| Android unit tests and lint | 35 passed, no lint error |
+| Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
-| Secret scan | No leak in the files or the history |
+| Secret scan | No leak in the history or the tracked files. The only finding is the PC's own `deploy/.env`, which git ignores |
 
 The 15 checks skipped on the PC need other settings: 14 check that the administration console is not public, and cannot run while `DEV_ADMIN_URL` is set; 1 checks the renewal of the website session, and needs a short `COOKIE_REFRESH`. GitHub Actions runs all of them.
 
@@ -137,3 +292,11 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Trial application 0.2: launcher icon made from the favicon picture, sign-in always visible above the list |
 | 2026-12-20 | First sign-in from the Android application to the deployed server, on an emulator |
 | 2026-12-20 | Pull request opened for lots 0 and 1. First run of the GitHub checks: all five passed |
+| 2026-12-20 | Lot 2: three themes with a choice on "My account", `DESIGN.md`, sign-in page with Didine's portrait |
+| 2026-12-20 | Lot 3: library on the website, worker, backup and restore. Search words are kept out of the server logs |
+| 2026-12-20 | Lot 4: the Android application saves links and images, offline too, and sends them to the server |
+| 2026-12-20 | Lot 5: the Android application offers the functions of the website, in both languages and the three themes |
+| 2026-12-20 | Lot 6: link previews, the download page and the new-version notice |
+| 2026-12-20 | Lot 7: search by an AI assistant through MCP, off by default |
+| 2026-12-20 | Lot 8: design review, installation and restore on a clean Ubuntu, the 13 acceptance points. Two installation gaps found and fixed |
+| 2026-12-21 | Lots 2 to 8 deployed on the server, databases backed up first. Website, sign-in and API checked from outside; the other application on the server still runs |

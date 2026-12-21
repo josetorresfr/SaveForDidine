@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.12, draft |
+| Version | 0.13, draft |
 | Date | 2026-12-20 |
 | Status | To be reviewed; open questions in section 11 |
 | Source | [`initial_prompt.md`](../initial_prompt.md) |
@@ -115,6 +115,7 @@ If the Trash is not delivered in version 1, DEL-1 must ask for confirmation.
 | ACC-3 | All user management is done in Keycloak: creating, disabling and deleting accounts, passwords, sessions. There is no public registration [A]. | Must |
 | ACC-4 | The administrator can reset a password and revoke a lost phone, in Keycloak. | Should |
 | ACC-5 | Each user can change their own first name, last name and password on the website, without opening Keycloak. The current password is asked before changing it. There are no rules on the choice of a password: no minimum length, required characters, expiry or history. | Should |
+| ACC-7 | Each user chooses the look of SaveForDidine among three themes, on the "My account" page. The choice applies to the website and the phone. | Should |
 | ACC-6 | Two-factor authentication. Not offered by the application for now. | Later |
 | SYNC-1 | A change made on the phone or the website appears on the other when it is next opened or refreshed. | Must |
 | SYNC-2 | Items already loaded on the phone remain listed without a network; images already viewed remain visible. | Should |
@@ -186,16 +187,16 @@ The illustrations in [`didine-pictures`](../didine-pictures) set the tone: warm,
 
 These pictures are anonymous cartoon representations. They can be published in the repository, the APK and the website. They are converted to the sizes and formats each platform needs, without changing the drawing.
 
-A palette can start from these pictures: turquoise to mint green, coral pink, golden yellow and navy blue. Exact values and contrast are to be set in the design phase.
+Three themes come from these pictures: **Turquoise** (default), **Garden** and **Photo album**. Each person chooses theirs (ACC-7). Colours, type and contrast are in [`DESIGN.md`](../DESIGN.md).
 
 ### 8.2 Design review
 
 The request asks for the look and feel to be challenged with the [acceliance-ui-skills](https://git.acceliance.fr/Repository/Tree/8bbc99e5-3871-45ff-9219-4c8a07fc1cd7) repository. Its recommendations, applied to this project:
 
 1. **Impeccable** is the main design skill, used to audit and polish the screens.
-2. **Taste Skill** provides the rules against generic layouts and the checks at 1440, 768 and 390 pixels wide. Two or three artistic directions are proposed before one is chosen.
+2. **Taste Skill** provides the rules against generic layouts and the checks at 1440, 768 and 390 pixels wide. Three artistic directions were proposed; José decided on 2026-12-20 to keep all three as themes.
 3. The chosen colors, typography, spacing and motion are written to a design file at the project root, which applies to Android and web alike. It is named `DESIGN.md`.
-4. **shadcn/ui** and **Motion** are its recommended base if the website is built with React. Fluid Functionalism is optional, as its licence is still to be checked.
+4. **shadcn/ui** and **Motion** are its recommended base if the website is built with React. They were not needed: native elements cover the few components used. Fluid Functionalism is optional, as its licence is still to be checked.
 5. Showy effects libraries are avoided: the repository itself advises against them in applications.
 
 These component libraries target the web. The Android application follows the same design file with its own native components, unless a shared technology is chosen.

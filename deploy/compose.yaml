@@ -16,6 +16,8 @@ x-keycloak-env: &keycloak-env
   SFD_PUBLIC_URL: ${PUBLIC_URL:?run init_env.py first}
   SFD_WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?run init_env.py first}
   SFD_ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:?missing in .env, see README.md}
+  SFD_MCP_ENABLED: ${MCP_ENABLED:-false}
+  SFD_AI_REDIRECT_URIS: ${AI_REDIRECT_URIS-https://claude.ai/api/mcp/auth_callback https://claude.com/api/mcp/auth_callback}
 
 services:
   web:
@@ -34,7 +36,7 @@ services:
       oauth2-proxy: { condition: service_started }
       keycloak: { condition: service_healthy }
 
-  api:
+  api: &api
     <<: *hardening
     image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.1.0}
     build: { context: .., dockerfile: server/Dockerfile }
@@ -44,11 +46,27 @@ services:
       OIDC_JWKS_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/certs
       KEYCLOAK_URL: http://keycloak:8080/auth
       ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET}
+      PUBLIC_URL: ${PUBLIC_URL}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
     read_only: true
     tmpfs: [/tmp]
+    volumes: ["images:/data"]
     networks: [front, data]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Link previews, cleaning of the Trash and of the files. The database is prepared by "api", which starts first.
+  worker:
+    <<: *api
+    command: ["python", "-m", "savefordidine.worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/data/worker-alive').st_mtime > 900)"]
+      interval: 60s
+      start_period: 30s
+    # "outside" reaches the sites of saved links, and no other container
+    networks: [data, outside]
+    depends_on:
+      api: { condition: service_healthy }
 
   # Website sessions: signs in with Keycloak and keeps the tokens in an encrypted cookie.
   oauth2-proxy:
@@ -110,6 +128,7 @@ services:
       JAVA_OPTS_KC_HEAP: -Xms256m -Xmx640m
     volumes:
       - ../keycloak/realm-savefordidine.json:/opt/keycloak/data/import/realm-savefordidine.json:ro
+      - ../keycloak/themes/savefordidine:/opt/keycloak/themes/savefordidine:ro
     # administration console: this machine only (SSH tunnel from outside)
     ports: ["127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8195}:8080"]
     healthcheck:
@@ -167,7 +186,9 @@ services:
 networks:
   front: {}
   data: { internal: true }
+  outside: {}
 
 volumes:
   postgres: {}
+  images: {}
   caddy: {}

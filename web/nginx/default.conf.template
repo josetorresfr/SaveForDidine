@@ -18,8 +18,15 @@ map $sfd_c0 $sfd_set_c0 { "" ""; default "sfd_session_0=$sfd_c0; Path=/; Max-Age
 map $sfd_c1 $sfd_set_c1 { "" ""; default "sfd_session_1=$sfd_c1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
 map $sfd_c2 $sfd_set_c2 { "" ""; default "sfd_session_2=$sfd_c2; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax${SFD_COOKIE_FLAGS}"; }
 
+# the API already says it for images
+map $upstream_http_cache_control $sfd_cache { "" "private, no-cache"; default ""; }
+
+# $uri and not the whole address: what people search for stays out of the logs
+log_format sfd '$remote_addr [$time_iso8601] $request_method $uri $status $body_bytes_sent $request_time';
+
 server {
     listen 8080;
+    access_log /var/log/nginx/access.log sfd;
     server_tokens off;
     absolute_redirect off;
     root /usr/share/nginx/html;
@@ -42,6 +49,13 @@ server {
     proxy_busy_buffers_size 64k;
 
     include /etc/nginx/security-headers.conf;
+
+    # nginx answers itself when a file is far too big: same code as the API
+    error_page 413 @too_big;
+    location @too_big {
+        default_type application/json;
+        return 413 '{"code":"IMAGE_TOO_BIG"}';
+    }
 
     # --- Website
     location / { try_files $uri /index.html; }
@@ -75,7 +89,7 @@ server {
         add_header Set-Cookie $sfd_set_c0;
         add_header Set-Cookie $sfd_set_c1;
         add_header Set-Cookie $sfd_set_c2;
-        add_header Cache-Control "private, no-cache" always;
+        add_header Cache-Control $sfd_cache always;
         include /etc/nginx/security-headers.conf;
 
         proxy_set_header Host $http_host;
@@ -102,6 +116,33 @@ server {
         proxy_set_header X-Auth-Request-Redirect $arg_rd;
         proxy_pass $oauth2;
     }
+
+    # --- Search by an AI assistant (MCP). The API answers "not found" while it is off.
+    # A proxy_set_header here replaces all of those above: Host is given again, as in /api/
+    location = /mcp {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header Cookie "";
+        proxy_buffering off;
+        proxy_pass $api;
+    }
+    location = /.well-known/oauth-protected-resource/mcp {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $sfd_proto;
+        proxy_set_header Cookie "";
+        proxy_pass $api;
+    }
+    # Where an assistant looks for the sign-in server, as RFC 8414 and OpenID Connect place it
+    location = /.well-known/oauth-authorization-server/auth/realms/savefordidine {
+        rewrite ^ /auth/realms/savefordidine/.well-known/oauth-authorization-server break;
+        proxy_pass $keycloak;
+    }
+    location = /.well-known/openid-configuration/auth/realms/savefordidine {
+        rewrite ^ /auth/realms/savefordidine/.well-known/openid-configuration break;
+        proxy_pass $keycloak;
+    }
+    # Anything else there is not a page of the website
+    location /.well-known/ { return 404; }
 
     # --- Keycloak: only the pages people need. The administration console and the master realm stay local,
     # unless SFD_ADMIN_PATHS opens them on a development PC.

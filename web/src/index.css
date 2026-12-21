@@ -1,17 +1,106 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/nunito-sans";
+@import "@fontsource-variable/outfit";
 
-/* Provisional colours, taken from Didine's pictures. Lot 2 replaces them with DESIGN.md. */
-@theme {
-  --color-page: #f2fafa;
-  --color-ink: #12343b;
-  --color-muted: #47646b;
-  --color-brand: #0b6b7d;
-  --color-line: #c9e0e3;
-  --color-danger: #a3262a;
+/* The three themes of DESIGN.md. theme.test.ts checks their contrast. */
+@theme inline {
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-bar: var(--c-bar);
+  --color-bar-ink: var(--c-bar-ink);
+  --color-bar-line: var(--c-bar-line);
+  --color-brand: var(--c-brand);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-select: var(--c-select);
+  --color-select-ink: var(--c-select-ink);
+  --color-danger: var(--c-danger);
+  --font-sans: var(--f-sans);
+  --radius-control: var(--r-control);
+  --radius-card: var(--r-card);
 }
 
+:root,
+[data-theme="turquoise"] {
+  --c-page: #eaf7f6;
+  --c-surface: #ffffff;
+  --c-ink: #12343b;
+  --c-muted: #48656b;
+  --c-line: #c3dcdc;
+  --c-bar: #0c5c6b;
+  --c-bar-ink: #e4f6f5;
+  --c-bar-line: #0c5c6b;
+  --c-brand: #b8324f;
+  --c-brand-ink: #ffffff;
+  --c-select: #f5c542;
+  --c-select-ink: #12343b;
+  --c-danger: #a3262a;
+  --f-sans: "Figtree Variable", sans-serif;
+  --r-control: 0.5625rem;
+  --r-card: 0.75rem;
+}
+
+[data-theme="garden"] {
+  --c-page: #f3f6ee;
+  --c-surface: #ffffff;
+  --c-ink: #1f3628;
+  --c-muted: #52665a;
+  --c-line: #cddac6;
+  --c-bar: #f3f6ee;
+  --c-bar-ink: #23402f;
+  --c-bar-line: #cddac6;
+  --c-brand: #b23a5a;
+  --c-select: #dce9d3;
+  --c-select-ink: #1f3628;
+  --f-sans: "Nunito Sans Variable", sans-serif;
+  --r-control: 1.375rem;
+  --r-card: 0.5rem;
+}
+
+[data-theme="album"] {
+  --c-page: #f0b9c3;
+  --c-surface: #ffffff;
+  --c-ink: #1d2b53;
+  --c-muted: #3f4a70;
+  --c-line: #d98d9c;
+  --c-bar: #f0b9c3;
+  --c-bar-ink: #1d2b53;
+  --c-bar-line: #f0b9c3;
+  --c-brand: #1d2b53;
+  --c-select: #1d2b53;
+  --c-select-ink: #ffffff;
+  --c-danger: #8a1526;
+  --f-sans: "Outfit Variable", sans-serif;
+  --r-control: 0.375rem;
+  --r-card: 0.1875rem;
+}
+
+@custom-variant garden (&:where([data-theme="garden"] *));
+@custom-variant album (&:where([data-theme="album"] *));
+
 @layer base {
+  :root {
+    accent-color: var(--c-brand);
+    scrollbar-color: var(--c-muted) transparent;
+  }
   body {
-    @apply bg-page text-ink;
+    @apply bg-page font-sans text-ink;
+  }
+  ::selection {
+    background: var(--c-select);
+    color: var(--c-select-ink);
+  }
+  h1,
+  h2 {
+    @apply text-balance;
+  }
+  button,
+  select,
+  [type="checkbox"],
+  [type="radio"] {
+    cursor: pointer;
   }
 }

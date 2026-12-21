@@ -1,2 +1,6 @@
 httpx>=0.28
 pytest>=8.3
+playwright>=1.56
+axe-playwright-python==0.1.10
+pillow>=13.0
+mcp==2.4.0

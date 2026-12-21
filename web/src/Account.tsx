@@ -1,43 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ComponentProps, type SubmitEvent } from "react";
+import { ArrowLeft, Smartphone } from "lucide-react";
+import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError, changePassword, getAccount, saveNames, type Account } from "./api";
-import { focus, link, primary } from "./ui";
+import { Link } from "react-router";
+import { changePassword, getAccount, saveNames, type Account, type Me } from "./api";
+import { Preferences } from "./Preferences";
+import { card, Field, link, primary, Problem, secondary } from "./ui";
 
-const card = "flex flex-col items-start gap-4 rounded-2xl border border-line bg-white p-6";
-
-function Field({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<"input">) {
-  const hintId = hint && `${input.name}-hint`;
-  return (
-    <div className="flex w-full flex-col gap-1">
-      <label htmlFor={input.name} className="font-medium">
-        {label}
-      </label>
-      <input
-        id={input.name}
-        required
-        aria-describedby={hintId}
-        className={`min-h-11 w-full rounded-lg border border-muted px-3 read-only:bg-page ${focus}`}
-        {...input}
-      />
-      {hint && (
-        <p id={hintId} className="text-sm text-muted">
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Problem({ error }: { error: unknown }) {
-  const { t, i18n } = useTranslation();
-  const key = error instanceof ApiError ? `error_${error.code}` : "";
-  return (
-    <p role="alert" className="font-medium text-danger">
-      {i18n.exists(key) ? t(key) : t("error")}
-    </p>
-  );
-}
+const form = `flex flex-col items-start gap-4 ${card}`;
 
 const values = (form: HTMLFormElement) => {
   const data = new FormData(form);
@@ -60,7 +30,7 @@ function Names({ account }: { account: Account }) {
     save.mutate({ first_name: value("first_name"), last_name: value("last_name") });
   };
   return (
-    <form className={card} onSubmit={submit} onChange={() => save.reset()}>
+    <form className={form} onSubmit={submit} onChange={() => save.reset()}>
       <h2 className="text-xl font-semibold">{t("identity")}</h2>
       <Field label={t("username")} name="login" defaultValue={account.username} readOnly hint={t("usernameHint")} />
       <Field label={t("firstName")} name="first_name" defaultValue={account.first_name} maxLength={100} autoComplete="given-name" />
@@ -92,7 +62,7 @@ function Password({ account }: { account: Account }) {
   };
   return (
     <form
-      className={card}
+      className={form}
       onSubmit={submit}
       onChange={() => {
         setMismatch(false);
@@ -119,17 +89,19 @@ function Password({ account }: { account: Account }) {
   );
 }
 
-export function AccountPage() {
+export function AccountPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const account = useQuery({ queryKey: ["account"], queryFn: getAccount });
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-6 p-6">
+    <main id="content" className="mx-auto flex max-w-xl flex-col gap-6 p-4 md:p-6">
       <div>
-        <a href="/" className={`${link} -ml-2`}>
+        <Link to="/" className={`${link} -ml-2`}>
+          <ArrowLeft aria-hidden size={18} />
           {t("back")}
-        </a>
+        </Link>
         <h1 className="text-2xl font-semibold">{t("account")}</h1>
       </div>
+      <Preferences me={me} />
       {account.isPending && <p role="status">{t("loading")}</p>}
       {account.isError && (
         <>
@@ -145,6 +117,18 @@ export function AccountPage() {
           <Password account={account.data} />
         </>
       )}
+      <section className={`flex flex-col items-start gap-3 ${card}`}>
+        <h2 className="text-xl font-semibold">{t("download_application")}</h2>
+        <p className="max-w-prose">{t("download_intro")}</p>
+        <Link to="/download" className={secondary}>
+          <Smartphone aria-hidden size={20} />
+          {t("download_title")}
+        </Link>
+      </section>
+      {/* on a phone the top of the page has no room for it */}
+      <a href="/oauth2/sign_out?rd=/" className={`self-start md:hidden ${secondary}`}>
+        {t("signOut")}
+      </a>
     </main>
   );
 }

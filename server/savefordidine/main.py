@@ -1,41 +1,32 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
-from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy import text
 
+from . import apk, mcp_search
 from .accounts import Accounts, get_accounts
-from .auth import current_claims
-from .db import User, get_session
+from .db import User
+from .deps import Claims, CurrentUser, Db
 from .errors import ApiError
+from .library_api import router as library_router
 from .settings import Settings, get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1")
-Db = Annotated[Session, Depends(get_session, scope="function")]
-
-
-def current_user(db: Db, claims: dict = Depends(current_claims)) -> User:
-    """The signed-in person; their row is created the first time they come."""
-    query = select(User).where(User.sub == claims["sub"])
-    user = db.scalar(query)
-    if user is None:
-        db.execute(insert(User).values(sub=claims["sub"]).on_conflict_do_nothing(index_elements=["sub"]))
-        user = db.scalars(query).one()
-    return user
-
-
-CurrentUser = Annotated[User, Depends(current_user)]
-Claims = Annotated[dict, Depends(current_claims)]
+router = APIRouter()
 AccountService = Annotated[Accounts, Depends(get_accounts)]
+
+
+Language = Literal["fr", "en"]
+Theme = Literal["turquoise", "garden", "album"]
 
 
 class ServerInfo(BaseModel):
@@ -46,12 +37,16 @@ class ServerInfo(BaseModel):
 
 class Me(BaseModel):
     name: str | None
-    language: Literal["fr", "en"] | None
+    language: Language | None
+    theme: Theme | None
 
 
 class MePatch(BaseModel):
+    """Only the fields sent are changed."""
+
     model_config = ConfigDict(extra="forbid")
-    language: Literal["fr", "en"]
+    language: Language = None
+    theme: Theme = None
 
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -81,7 +76,7 @@ def _me(user: User, claims: dict, accounts: Accounts) -> Me:
         name = accounts.first_name(claims["sub"])
     except ApiError:
         name = claims.get("given_name")
-    return Me(name=name or claims.get("preferred_username"), language=user.language)
+    return Me(name=name or claims.get("preferred_username"), language=user.language, theme=user.theme)
 
 
 @router.get("/health", include_in_schema=False)
@@ -103,7 +98,8 @@ def get_me(user: CurrentUser, claims: Claims, accounts: AccountService) -> Me:
 
 @router.patch("/me")
 def patch_me(body: MePatch, user: CurrentUser, claims: Claims, accounts: AccountService) -> Me:
-    user.language = body.language
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
     return _me(user, claims, accounts)
 
 
@@ -136,9 +132,26 @@ def _invalid_request(_: Request, e: RequestValidationError) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
-    get_settings()  # fail now, not at the first request
+    settings = get_settings()  # fail now, not at the first request
+    search = mcp_search.build(settings) if settings.mcp_enabled else None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # The start-up code of a mounted application does not run: the MCP sessions are started here
+        if search is None:
+            yield
+            return
+        async with search.session_manager.run():
+            yield
+
     app = FastAPI(title="SaveForDidine", openapi_url="/api/openapi.json", docs_url=None, redoc_url=None)
+    app.router.lifespan_context = lifespan
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
-    app.include_router(router)
+    app.include_router(router, prefix="/api/v1")
+    app.include_router(library_router, prefix="/api/v1")
+    app.include_router(apk.router, prefix="/api/v1")
+    if search is not None:  # while off, /mcp is "not found" like any unknown address
+        app.mount("/", mcp_search.http_app(search, settings))
+        log.info("search by AI assistants is on")
     return app

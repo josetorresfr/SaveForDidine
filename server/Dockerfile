@@ -13,9 +13,10 @@ COPY --from=deps /app/.venv ./.venv
 COPY server/alembic.ini ./
 COPY server/migrations ./migrations
 COPY server/savefordidine ./savefordidine
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+COPY apk ./apk
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app && install -d -o app /data
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory savefordidine.main:create_app --host 0.0.0.0 --port 8000 --no-server-header"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory savefordidine.main:create_app --host 0.0.0.0 --port 8000 --no-server-header --no-access-log"]

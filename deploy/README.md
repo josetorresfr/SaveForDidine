@@ -34,6 +34,13 @@ The script runs on a Windows PC and works on the server over SSH.
   the Ubuntu server. The script never asks for a password
 - On the server, `root` or an account of the `docker` group
 
+On a new Ubuntu server, Docker's own script installs Docker and Compose; Python 3 is already there:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker ubuntu    # then sign in again, so that the group applies
+```
+
 ### SSH keys
 
 In PowerShell, on the PC:
@@ -97,11 +104,60 @@ ssh -L 8195:127.0.0.1:8195 user@server
 3. Empty `KEYCLOAK_ADMIN_PASSWORD` in `.env` and run `docker compose up -d`.
 4. In the `savefordidine` realm, create one user per person, with a temporary password.
 
+## Search by an AI assistant
+
+Off by default: `/mcp` then answers "not found". An assistant connected to it can only search, and only in the library of the person who signed in; that person sees a consent page which says that the results are sent to the assistant's provider. [Technical design](../specifications/technical-design.md), section 5.
+
+To turn it on:
+
+1. In `.env`, set `MCP_ENABLED=true`. `AI_REDIRECT_URIS` lists where assistants come back after the consent, separated by spaces; it already has Claude's.
+2. Keycloak is changed by the setup step, which needs an administrator: put your own administrator's name and password in `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD`.
+3. Run `docker compose up -d`. The log of `keycloak-setup` ends with `AI assistants: on`.
+4. Empty `KEYCLOAK_ADMIN_PASSWORD` again.
+
+To connect Claude, add a custom connector with the address `https://<your address>/mcp`, and in its advanced settings the OAuth client ID `savefordidine-ai`, without a secret. Another assistant needs its return address in `AI_REDIRECT_URIS`, then the same steps.
+
+To turn it off, set `MCP_ENABLED=false` and follow steps 2 to 4: the assistants' client is disabled. Access that was already given lasts until its session ends; to end it at once, sign out the person in the administration console (Users, then Sessions).
+
+## Backup
+
+On the server, `backup.sh` copies both databases and the images while everything keeps running, and keeps the last 14
+backups in `~/savefordidine/backups`. Try it once, then let `crontab -e` run it every night:
+
+```bash
+bash ~/savefordidine/deploy/backup.sh
+```
+
+```
+15 3 * * * bash $HOME/savefordidine/deploy/backup.sh >> $HOME/savefordidine/backup.log 2>&1
+```
+
+**A backup on the same disk does not protect against losing that disk.** Put another machine in `BACKUP_COPY_TO`, in
+`.env`, for example `backup@nas.example.org:savefordidine`: each backup is then sent there with rsync, which needs an SSH
+key without a passphrase. `.env` itself is not in the backups: keep it in a password manager.
+
+To put a backup back, on the same server or on a new one with the same `.env`:
+
+```bash
+bash ~/savefordidine/deploy/restore.sh ~/savefordidine/backups/2026-12-20_031500
+```
+
+It first checks that the backup is complete, then asks before replacing everything. The phones download the library
+again by themselves. Restore one on a test machine from time to time: it is the only proof that backups work.
+
+## Deleting an account for good
+
+Delete the person in the Keycloak console, then their library on the server. Note their Keycloak `ID` first.
+
+```bash
+docker compose exec api python -m savefordidine.admin libraries
+docker compose exec api python -m savefordidine.admin delete-library <ID>
+```
+
 ## Good to know
 
 - `docker compose down` keeps the data. **`docker compose down -v` deletes all of it.**
 - `.env` holds every secret. Keep a copy in a password manager, never in Git.
-- There is no regular backup yet, only the copy made before an update: do not store real data before lot 4 of the [rollout plan](../specifications/rollout-plan.md).
 - If `PUBLIC_URL`, `WEB_CLIENT_SECRET` or `ACCOUNT_CLIENT_SECRET` changes, the administrator password must be set in `.env` for that start.
 - A `.env` created before the "My account" page has no `ACCOUNT_CLIENT_SECRET`: add one, with a value from
   `python3 -c "import secrets; print(secrets.token_hex(24))"`.
@@ -112,6 +168,7 @@ On a running development stack. They create their own accounts and delete them.
 
 ```bash
 pip install -r tests/e2e/requirements.txt
+playwright install chromium
 pytest tests/e2e
 ```
 

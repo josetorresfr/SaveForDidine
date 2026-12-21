@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.6 |
+| Version | 1.2 |
 | Date | 2026-12-20 |
 | Status | To be reviewed; decisions to confirm in section 15 |
-| Based on | [Functional specification](functional-specification.md) 0.12 |
+| Based on | [Functional specification](functional-specification.md) 0.13 |
 
 This document says how version 1 is built. Identifiers such as SAVE-6 refer to the functional specification. Its assumptions marked [A] are treated as agreed.
 
@@ -50,7 +50,7 @@ Versions were read from the public registries on 2026-12-20. When the project is
 | | Tailwind CSS, with its Vite plugin | 4.3.5 |
 | | Vite | 8.4.4 |
 | | TypeScript | 7.1.2 |
-| | shadcn/ui components, Motion, TanStack Query, React Router, i18next | Latest |
+| | TanStack Query, React Router, i18next, Lucide icons | Latest |
 | Server | Python, FastAPI | FastAPI 0.168.3 |
 | | SQLAlchemy, Alembic, psycopg | 2.1.10, 1.20.1, 3.3.10 |
 | | Pillow for images | 13.0.0 |
@@ -115,7 +115,7 @@ The **administration console is never public**. It listens only on the server it
 
 ### 4.2 What the application keeps
 
-The `users` table holds only the Keycloak identifier (`sub`), the preferred language and the library revision. The row is created at the first sign-in. The `sub` is used rather than the e-mail address, which can change.
+The `users` table holds only the Keycloak identifier (`sub`), the preferred language and theme, and the library revision. The row is created at the first sign-in. The `sub` is used rather than the e-mail address, which can change.
 
 Disabling an account blocks access and keeps the library. Deleting one in Keycloak does not delete the library; a documented server command does, after confirmation.
 
@@ -196,32 +196,35 @@ sequenceDiagram
 | Topic | Design |
 |---|---|
 | Role | The MCP endpoint only verifies tokens. Keycloak signs people in and issues tokens |
-| Scope | `mcp:search`, an optional Keycloak scope that adds the MCP address as audience |
+| Scope | `mcp:search`, an optional Keycloak scope that adds the MCP address as audience. The client may also ask for `offline_access`, as the MCP SDK does when Keycloak offers it, so that Didine does not sign in again each day |
 | Audience check | Done by the SDK, with `validate_token_resource=True` set explicitly, as it is not yet the default |
-| Assistants | Pre-registered client `savefordidine-ai` |
+| Assistants | Pre-registered public client `savefordidine-ai`, with PKCE and consent. Its return addresses are in `AI_REDIRECT_URIS`; it is disabled while the search is off |
+| Discovery | nginx serves the authorization server metadata at the addresses of RFC 8414 and OpenID Connect, taken from Keycloak; other `/.well-known/` addresses are "not found" |
 | Automatic registration | Off. If an assistant requires it, it is opened only for named hosts |
 | Experimental Keycloak features | Not used. Client ID metadata documents and resource indicators are still marked experimental in its documentation |
 | Host and origin | Limited to the public domain, against DNS rebinding |
-| Rate | Limited per person |
+| Rate | 30 searches a minute per person |
+| Sessions | Stateless: each request carries its token, and a restart of the API loses nothing |
 
 The SDK's session manager must be started by FastAPI's own start-up code, because the start-up code of a mounted application does not run.
 
 ### 5.3 Privacy
 
-When Didine uses an assistant, the results it requests leave the server and reach that assistant's provider. The consent page says so. Titles, notes and addresses come from outside websites, so the tool presents them as data, not as instructions.
+When Didine uses an assistant, the results it requests leave the server and reach that assistant's provider. The consent page says so, in French and English. The tool returns titles, addresses, notes, group names and dates, never image files. Titles, notes and addresses come from outside websites, so the tool presents them as data, not as instructions.
 
 ## 6. Data model
 
 | Table | Main columns |
 |---|---|
-| `users` | id, Keycloak `sub` (unique), language, library revision |
-| `groups` | id, user, name, normalised name, position, revision |
-| `items` | id, user, type, group (nullable), title, note, created, changed, deleted (nullable), revision |
-| `item_urls` | item, original address, normalised address, preview status, preview file |
-| `item_images` | item, file, thumbnail, MIME type, size, width, height |
+| `users` | id, Keycloak `sub` (unique), language, theme, library revision, last forgotten removal |
+| `groups` | id, user, name, normalised name, search text, position, revision |
+| `items` | id, user, type, group (nullable), title, note, search text, created, changed, deleted (nullable), revision |
+| `item_urls` | item, user, original address, hash of the normalised address; preview state, attempts and next attempt (lot 6) |
+| `item_images` | item, MIME type, size, width, height. The files carry the id of the item |
 | `removals` | user, kind, id, revision, removed at |
-| `jobs` | kind, item, attempts, next attempt, state |
-| `settings` | library epoch |
+| `library` | library epoch |
+
+There is no job queue: the worker finds its work in the rows themselves, so nothing can be lost between the two.
 
 Rules:
 
@@ -229,9 +232,9 @@ Rules:
 - **One group at most** (GROUP-3) follows from the single `group` column.
 - **Group names** are unique per user on the normalised name, which ignores case and surrounding spaces (GROUP-5).
 - **Deleting a group** clears the group of its items in the same transaction (GROUP-4).
-- **Deleting an item** fills `deleted`. Permanent removal deletes the row and files and records the id in `removals`.
+- **Deleting an item** fills `deleted`. Permanent removal deletes the row and records the id in `removals`. The worker then deletes the files that no longer belong to an item.
 - **New item types** get their own detail table; existing rows do not change. A phone that does not know a type shows a generic card inviting the user to update.
-- **Search** uses PostgreSQL full-text and similarity indexes over title, address and note, ignoring accents and case, combined with group names.
+- **Search** finds items that contain every word typed, or part of it, in the title, address, note or group name. Each item keeps these texts without accents or capitals in one column, with a trigram index. The phone applies the same rule to its own copy.
 - **Revisions** are assigned while the user's row is locked, so changes become visible in the same order as their numbers and no phone can miss one.
 
 ## 7. Saving
@@ -263,12 +266,15 @@ sequenceDiagram
 
 **Links inside text** (SAVE-7): the first `http` or `https` address becomes the item, and the remaining text becomes the note. Text without an address is refused with a clear message, since text notes are outside version 1.
 
-**Not signed in:** the content is kept, and sent after sign-in.
+**Not signed in:** the content is kept, and sent after sign-in. It goes to the first person who signs in.
+
+**Refused by the server:** the item stays in the list of the phone, marked as refused, and does not hold back the others.
 
 ### 7.2 Duplicates
 
 Addresses are compared in a normalised form: lower-case host, no default port, and no known tracking parameters (`utm_*`, `fbclid`, `gclid`). The original address is what opens.
 
+- The phone and the server apply the same rules; `tests/shared/texts.json` holds examples that both must pass.
 - The phone checks its local copy, so it can usually report a duplicate at once, even offline.
 - The server has the final word through a unique index on user and normalised address. The phone then adopts the existing item.
 - If the existing item is in the Trash, it is restored and moved to the top.
@@ -280,14 +286,16 @@ Images are not compared.
 | Topic | Rule |
 |---|---|
 | Accepted | JPEG, PNG, WebP, GIF, AVIF, checked by content rather than file name |
-| HEIC | Converted to JPEG on the phone, as most PC browsers cannot show it |
+| HEIC | Converted to JPEG on the phone before sending, as most PC browsers cannot show it. Reduced above 40 million pixels |
 | Refused | SVG and anything else, or more than 20 MB |
 | Original | Kept unchanged, so it may contain the photo's location; visible only to its owner |
 | Thumbnail | WebP, created by the server without metadata, with a limit on pixel count |
 
 ### 7.4 Link previews
 
-The worker reads the page's title and preview image after the item is saved. It makes three attempts, then gives up, and the item shows its address. Some sites block this kind of access, so missing previews are normal.
+The worker reads the page's title and preview image after the item is saved. It makes three attempts, one minute then half an hour apart, then gives up, and the item shows its address. An address it refuses is not tried again. Some sites block this kind of access, so missing previews are normal.
+
+A title typed by the person is kept. A preview is the server's own work: phones receive it, but it does not win over a change made earlier on a phone and not sent yet.
 
 Since users choose the address, the worker is restricted:
 
@@ -296,7 +304,9 @@ Since users choose the address, the worker is restricted:
 - the connection uses the address that was checked, so a second DNS answer cannot redirect it;
 - each redirect is checked again, five at most;
 - limits of 10 seconds, 2 MB for the page and 5 MB for the image;
-- the image is re-encoded, never served as received.
+- the image is re-encoded, never served as received;
+- the worker is the only container that reaches the internet, through a network of its own that no other container shares;
+- the addresses fetched stay out of the logs.
 
 ## 8. Synchronisation
 
@@ -312,12 +322,14 @@ This happens when the application opens, when the user pulls to refresh, and aft
 |---|---|
 | Item edited, moved or deleted offline | Queued in the outbox, like a save |
 | Groups created, renamed, reordered or deleted | Needs a network in version 1 |
-| Same item changed in two places | The latest change wins for the whole item. The phone sends its own clock with each request so that the server can correct a wrong one |
+| Same item changed in two places | The latest change wins for the whole item. The phone sends its own clock with each request so that the server can correct a wrong one; less than 10 seconds is ignored |
 | Item moved offline to a group deleted since | Goes to the Inbox |
 | Phone not synchronised for 180 days | Full download, as older removal records are cleaned up; the outbox is kept |
-| Server restored from a backup | The restore changes the library epoch, which triggers a full download |
+| Server restored from a backup | The restore changes the library epoch, which triggers a full download. The phone keeps showing its copy meanwhile, and removes at the end what the server no longer has |
 
-Images already viewed stay in a persistent cache on the phone, limited to 1 GB, oldest removed first (SYNC-2).
+Images already viewed stay in a persistent cache on the phone, limited to 1 GB, the one viewed longest ago removed first, never one waiting to be sent (SYNC-2).
+
+The phone also reads `GET /me` at each synchronisation, for the theme and the language chosen on the website.
 
 ## 9. API
 
@@ -326,16 +338,17 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | Route | Purpose |
 |---|---|
 | `GET /server` | Public. Confirms a SaveForDidine server and gives the Keycloak address |
-| `GET /me`, `PATCH /me` | Signed-in person, preferred language |
+| `GET /me`, `PATCH /me` | Signed-in person, preferred language and theme |
 | `GET /items` | List, filter and search, by page |
-| `PUT /items/{id}` | Create a URL or image item; safe to repeat |
-| `PATCH /items/{id}` | Change title, note or group |
+| `PUT /items/{id}` | Save a link; safe to repeat. The answer says whether it is new, already there or back from the Trash |
+| `PUT /items/{id}/image` | Save an image: the body of the request is the file itself; safe to repeat |
+| `GET /items/{id}`, `PATCH /items/{id}` | Read one; change title, note or group, delete or restore |
 | `POST /items/batch` | Move, delete or restore several items |
 | `GET /items/{id}/image`, `/thumbnail` | Image files, for their owner only |
 | `DELETE /trash` | Empty the Trash |
 | `GET /groups`, `POST /groups`, `PATCH` and `DELETE /groups/{id}` | Groups, with item counts |
 | `PUT /groups/order` | Reorder groups |
-| `GET /changes` | Synchronisation |
+| `GET /changes` | Synchronisation, 500 changes at a time |
 | `GET /app/version`, `GET /app/apk` | Current version and APK download, after signing in |
 
 Signing in, signing out and passwords are handled by Keycloak and oauth2-proxy, so they are not in this list.
@@ -364,14 +377,16 @@ Identity is covered in section 4, AI access in section 5 and link previews in se
 | Application id | `com.savefordidine.app` (section 15) |
 | Permissions | Internet, network state and what WorkManager needs; the share menu needs no photo or storage permission |
 | Local data | One database per account, so waiting items never reach the wrong account |
-| Languages | Android resources in French (default) and English; choice in the application |
+| Languages | Android resources in French (default) and English; choice in the application, kept on the server with the account |
+| Look | The three themes of `DESIGN.md`, chosen on the website or in the application; their fonts are in the application |
+| Backups | None: neither to Google's servers nor to a new phone, which receives everything from the server |
 | Icon | Adaptive icon made from `didine-favicon.webp`, with the face inside the safe area |
 
-Signing out while items are waiting shows a warning first.
+Signing out while items are waiting shows a warning first. They stay on the phone until the same person signs in again; otherwise the local copy is deleted.
 
 **Browsing and search** (VIEW-1, VIEW-3 to VIEW-6) work on the local copy, so they are immediate and available offline, except for images never viewed before.
 
-**Opening links** (VIEW-2) uses the standard Android view action. **Sending an item** to another application (VIEW-7) uses the standard share menu and is cheap enough to include.
+**Opening links** (VIEW-2) uses the standard Android view action. **Sending an item** to another application (VIEW-7) uses the standard share menu, without SaveForDidine in it; images are copied for it to a temporary folder that only the chosen application may read. **Downloading** an image puts a copy in a "SaveForDidine" album of the phone, without asking for a permission.
 
 ### 11.1 Release
 
@@ -380,17 +395,17 @@ The APK is built and signed on José's PC, so the signing key never leaves it. T
 1. Increase the version code and version name.
 2. Run the tests, then build the signed release.
 3. Check the signature with `apksigner` and compare the certificate with the previous release.
-4. Copy the result to `apk/savefordidine.apk` and update `apk/version.json` (version, SHA-256, notes in French and English).
+4. Run `apk/publish.py`, which copies the result to `apk/savefordidine.apk` and writes `apk/version.json` (version, SHA-256, notes in French and English). It refuses a version that is not higher than the previous one.
 5. Commit, push, and redeploy the server.
 
-The Docker build copies `apk/`, so the website and the repository always offer the same file. The application compares its version with `GET /app/version` and, if a newer one exists, opens the website's download page.
+The Docker build copies `apk/`, so the website and the repository always offer the same file. The server offers it only if its SHA-256 matches `version.json`. The application compares its version with `GET /app/version` once each time it starts and, if a newer one exists, shows a notice whose button opens the website's download page.
 
 Git keeps every APK ever committed. Only real releases are committed, and the file must stay well under GitHub's limit of 100 MB per file.
 
 ## 12. Website
 
 - A single-page React application, built by Vite and served by nginx on the same domain as the API.
-- Organised by feature: library, groups, trash, download. Shared shadcn/ui components live in one folder and use only the colors and sizes from `DESIGN.md`.
+- Organised by feature: library, groups, trash, download. Shared components use only the colors and sizes from `DESIGN.md`.
 - Long lists load by page and draw only visible items, to stay fluid with 10,000.
 - Multiple selection works with mouse and keyboard.
 - The download page shows the version and the installation steps in both languages (APK-2).
@@ -433,10 +448,10 @@ Database migrations run at start-up, after an automatic copy of the database.
 
 ### 13.3 Backup
 
-- A nightly script dumps both databases, then copies the images, and keeps 14 days. Permanent removals are paused while it runs.
+- A nightly script, `backup.sh`, dumps both databases, then copies the images, and keeps the last 14. Images never change: each is stored once for all the backups. Permanent removals are paused while it runs.
 - The Keycloak database is essential: without it, accounts get new identifiers and no longer match their libraries.
 - Backups must also be copied **to another machine**: a backup on the same disk does not protect against losing that disk. `.env` is kept separately, in a password manager.
-- The restore script checks the archive, puts both databases and the images back, and changes the library epoch.
+- The restore script, `restore.sh`, checks everything before touching anything, puts both databases and the images back, and changes the library epoch.
 - Anything saved after the last backup is lost in a restore.
 
 ### 13.4 Scheduled jobs
@@ -445,6 +460,7 @@ Database migrations run at start-up, after an automatic copy of the database.
 |---|---|
 | Permanent removal of items deleted 30 days ago | Daily |
 | Cleaning of old removal records | Daily |
+| Deletion of files without an item | Every 10 minutes |
 | Link previews | Continuous |
 
 ## 14. Tests and build order
@@ -502,6 +518,7 @@ The build order, with what each lot delivers and when it is finished, is in the 
 | GROUP-7 | Not in version 1 (priority "Could") |
 | DEL-1 to DEL-3 | 6, 9, 13.4 |
 | ACC-1 to ACC-5 | 4 |
+| ACC-7 | 6, 9, `DESIGN.md` |
 | SYNC-1 to SYNC-3 | 8 |
 | APK-1 to APK-6 | 3, 9, 11.1, 12 |
 | AI-1 to AI-4 | 5 |

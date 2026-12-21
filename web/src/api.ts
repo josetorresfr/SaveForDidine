@@ -1,8 +1,10 @@
 import type { Language } from "./i18n";
+import type { Theme } from "./theme";
 
 export interface Me {
   name: string | null;
   language: Language | null;
+  theme: Theme | null;
 }
 
 export class ApiError extends Error {
@@ -14,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/webapi/v1${path}`, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string } | null;
@@ -33,10 +35,20 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
-const send = <T>(method: string, path: string, body: unknown) =>
+export const send = <T>(method: string, path: string, body: unknown) =>
   request<T>(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export const saveLanguage = (language: Language) => send<Me>("PATCH", "/me", { language });
+export const savePreferences = (change: { language?: Language; theme?: Theme }) => send<Me>("PATCH", "/me", change);
+
+export interface Version {
+  version_code: number;
+  version_name: string;
+  size: number;
+  sha256: string;
+  notes: Record<Language, string>;
+}
+
+export const getVersion = () => request<Version>("/app/version");
 
 export interface Names {
   first_name: string;

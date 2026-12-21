@@ -1,42 +1,55 @@
 package com.savefordidine.app
 
-import android.graphics.ImageDecoder
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
+import androidx.lifecycle.lifecycleScope
+import com.savefordidine.app.ui.AccountScreen
+import com.savefordidine.app.ui.AppTheme
+import com.savefordidine.app.ui.GroupsScreen
+import com.savefordidine.app.ui.ImageScreen
+import com.savefordidine.app.ui.LibraryScreen
+import com.savefordidine.app.ui.Look
+import com.savefordidine.app.ui.SignInScreen
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.util.Locale
 
-/** Trials A and B: the sign-in state, then what was kept and how long it took. The real screens come in lot 4. */
+/** Shows the application in the language chosen in it, which may differ from the phone's. */
+fun Context.inLanguage(language: String?): Context {
+    if (language == null) return this
+    val configuration = Configuration(resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+    return createConfigurationContext(configuration)
+}
+
 class MainActivity : ComponentActivity() {
     private val account by viewModels<AccountViewModel>()
+    private val library by viewModels<LibraryViewModel>()
+
+    override fun attachBaseContext(base: Context) {
+        val app = base.applicationContext as App
+        super.attachBaseContext(base.inLanguage(app.preferences.value.language))
+    }
 
     override fun onStart() {
         super.onStart()
@@ -45,18 +58,39 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val storage = (application as App).storage
+        // Dark icons: the pages are light, and each screen sets its own afterwards
+        enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
+        val app = application as App
+        lifecycleScope.launch {
+            // A new language means new words everywhere: the simplest is to draw the screen again
+            app.preferences.map { it.language }.distinctUntilChanged().drop(1).collect { recreate() }
+        }
         setContent {
-            MaterialTheme {
+            val preferences by app.preferences.collectAsState()
+            val session by account.session.collectAsState()
+            val current = session
+            if (!account.ready) return@setContent
+            if (current == null || current.ended) {
+                val waiting by remember { app.library.value.items.waitingCount() }.collectAsState(0)
+                AppTheme(Look.TURQUOISE) {
+                    Surface(Modifier.fillMaxSize()) { SignInScreen(account, current?.server.orEmpty(), current != null, waiting) }
+                }
+                return@setContent
+            }
+            var screen by rememberSaveable { mutableStateOf("library") }
+            var viewed by rememberSaveable { mutableStateOf<String?>(null) }
+            val items by library.items.collectAsState()
+            AppTheme(preferences.look) {
                 Surface(Modifier.fillMaxSize()) {
-                    val saved by remember { storage.items.all() }.collectAsState(null)
-                    Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp)) {
-                        AccountPanel(account) // above the list, so it never scrolls out of view
-                        if (saved?.isEmpty() == true) Text(stringResource(R.string.empty))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            items(saved.orEmpty(), key = { it.id }) { ItemRow(it, storage.imageFile(it)) }
+                    val image = viewed?.let { id -> items?.find { it.id == id } }
+                    when {
+                        image != null -> ImageScreen(image) { viewed = null }
+                        screen == "groups" -> GroupsScreen(library) { screen = "library" }
+                        screen == "account" -> {
+                            val waiting by remember { app.library.value.items.waitingCount() }.collectAsState(0)
+                            AccountScreen(preferences, current.server, waiting, app::choose, account::signOut) { screen = "library" }
                         }
+                        else -> LibraryScreen(library, account, current.server, { screen = "account" }, { screen = "groups" }) { viewed = it.id }
                     }
                 }
             }
@@ -64,33 +98,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-private fun ItemRow(item: Item, file: File) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (item.imageType != null) Thumbnail(file)
-        Column {
-            Text(item.url ?: stringResource(R.string.image), maxLines = 2)
-            item.note?.let { Text(it, maxLines = 2, style = MaterialTheme.typography.bodySmall) }
-            item.savedInMs?.let {
-                Text(stringResource(R.string.saved_in, it), style = MaterialTheme.typography.bodySmall)
-            }
-            item.closedInMs?.let {
-                Text(stringResource(R.string.closed_in, it), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+/** In the default browser, or in the matching application if Android proposes one. */
+fun openLink(context: Context, address: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_LONG).show()
     }
-}
-
-@Composable
-private fun Thumbnail(file: File) {
-    val bitmap by produceState<ImageBitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-                    decoder.setTargetSampleSize(maxOf(1, minOf(info.size.width, info.size.height) / 200))
-                }.asImageBitmap()
-            }.getOrNull()
-        }
-    }
-    bitmap?.let { Image(it, null, Modifier.size(72.dp)) }
 }
