@@ -266,6 +266,7 @@ Run on 2026-12-20, on the development PC unless stated otherwise. The Android ch
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
+| **All five GitHub checks**, on `main` with the current GitHub actions | Passed, with no warning left |
 | Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
@@ -302,3 +303,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 8: design review, installation and restore on a clean Ubuntu, the 13 acceptance points. Two installation gaps found and fixed |
 | 2026-12-21 | Lots 2 to 8 deployed on the server, databases backed up first. Website, sign-in and API checked from outside; the other application on the server still runs |
 | 2026-12-21 | Both pull requests merged into `main`, after all five GitHub checks passed on each. Their branches deleted |
+| 2026-12-21 | GitHub checks moved to the current versions of their actions, which run on Node.js 24: the deprecation warnings are gone |
