@@ -31,3 +31,6 @@ __pycache__/
 # Android build output (the root build/ folder holds the build scripts)
 application/android/**/build/
 local.properties
+
+# Personal notes, kept out of the repository
+initial_prompt.md

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="application/didine-pictures/didine-favicon.webp" alt="SaveForDidine icon: cartoon of Didine with sunglasses on her head" width="160">
+  <img src="application/didine-pictures/didine.webp" alt="Cartoon of Didine in a garden" width="260">
 </p>
 
 <h1 align="center">SaveForDidine</h1>
@@ -15,6 +15,14 @@
 Didine finds plenty of good things on the web. Until now, she saved them by sending them to a WhatsApp conversation, where they got lost among the messages.
 
 SaveForDidine gives them a proper home, and saving stays as quick as sharing a message.
+
+### A few facts about Didine, the project's only official customer
+
+- Her sunglasses live on top of her head, never on her nose. She has been looking for them there since 2014.
+- She finds a great recipe, a great dress and a great article before breakfast. She has read none of them yet: that is what saving is for.
+- Her WhatsApp conversation with herself held more links than messages, and more messages than any conversation with her husband.
+- She is the reason this project has a design review, a rollout plan and thirteen acceptance points. Her husband calls it love; she calls it "it's just an app, right?".
+- Her feedback is quick, honest and final. The acceptance tests are nothing next to her raised eyebrow.
 
 <br clear="right">
 
@@ -162,8 +170,3 @@ Backups, restoring, and the search by an AI assistant are explained in the [inst
 - [Rollout plan](specifications/rollout-plan.md) and [progress](specifications/rollout-plan-progess.md)
 - [Design review](specifications/design-review.md)
 - [Look and feel](DESIGN.md)
-- [Initial request](initial_prompt.md)
-
-<p align="center">
-  <img src="application/didine-pictures/didine.webp" alt="Cartoon of Didine in a garden" width="260">
-</p>
