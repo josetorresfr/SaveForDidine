@@ -43,9 +43,13 @@ $folder = 'savefordidine'  # in the home folder of the SSH account
 $root = Split-Path $PSScriptRoot
 $apk = Join-Path $PSScriptRoot 'apk\savefordidine.apk'
 
-# No double quotes in the commands: Windows PowerShell does not pass them on correctly
+# No double quotes in the commands: Windows PowerShell does not pass them on correctly.
+# Docker writes its progress to stderr. When the output of this script is redirected (to a log file, *>&1),
+# Windows PowerShell 5.1 turns each such line into an error, and 'Stop' would end the script at the first one:
+# here, only the exit code of ssh decides.
 function Invoke-Server([string]$Command, [string]$Failure) {
-    ssh -o BatchMode=yes $server $Command
+    $ErrorActionPreference = 'Continue'
+    ssh -o BatchMode=yes $server $Command 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { throw $Failure }
 }
 
@@ -80,11 +84,12 @@ try {
     finally { Pop-Location }
 
     Push-Location $work
+    $ErrorActionPreference = 'Continue'  # same reason as in Invoke-Server
     try {
-        scp -q -o BatchMode=yes savefordidine.tar.gz "${server}:"
+        scp -q -o BatchMode=yes savefordidine.tar.gz "${server}:" 2>&1 | ForEach-Object { "$_" }
         if ($LASTEXITCODE -ne 0) { throw 'The files could not be sent.' }
     }
-    finally { Pop-Location }
+    finally { Pop-Location; $ErrorActionPreference = 'Stop' }
 }
 finally { Remove-Item -Recurse -Force $work }
 

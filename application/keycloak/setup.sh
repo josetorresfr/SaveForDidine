@@ -6,15 +6,32 @@ set -euo pipefail
 
 REALM=savefordidine
 CFG=/tmp/kcadm.config
-kcadm() { /opt/keycloak/bin/kcadm.sh "$@" --config "$CFG"; }
+ERR=/tmp/kcadm.err
+
+sign_in() {
+  /opt/keycloak/bin/kcadm.sh config credentials --config "$CFG" --server http://keycloak:8080/auth --realm master \
+    --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+}
+
+# kcadm keeps its 60-second token until it has expired here. On a loaded server, just after Keycloak starts, a
+# call sent just before that can arrive after it and get "HTTP 401": sign in again and repeat that call, once.
+# A call refused with 401 changed nothing, so repeating it is safe.
+kcadm() {
+  if /opt/keycloak/bin/kcadm.sh "$@" --config "$CFG" 2>"$ERR"; then return 0; fi
+  if grep -q 'HTTP 401' "$ERR"; then
+    echo "[setup] HTTP 401: signing in again" >&2
+    sign_in >/dev/null 2>"$ERR" && /opt/keycloak/bin/kcadm.sh "$@" --config "$CFG" 2>"$ERR" && return 0
+  fi
+  cat "$ERR" >&2
+  return 1
+}
 
 if [ -z "${KC_BOOTSTRAP_ADMIN_PASSWORD:-}" ]; then
   echo "[setup] KEYCLOAK_ADMIN_PASSWORD is empty: realm left unchanged"
   exit 0
 fi
 
-if ! answer=$(kcadm config credentials --server http://keycloak:8080/auth --realm master \
-  --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" 2>&1); then
+if ! answer=$(sign_in 2>&1); then
   echo "[setup] administrator sign-in failed: $(echo "$answer" | tail -n 1)" >&2
   echo "[setup] if you deleted the temporary administrator, empty KEYCLOAK_ADMIN_PASSWORD in .env" >&2
   exit 1
