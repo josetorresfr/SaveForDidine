@@ -22,7 +22,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 7. MCP and OAuth | Built | 2026-12-20 | Connecting a real assistant to the deployed server |
 | 8. Acceptance | Built | 2026-12-20 | The points only José and Didine can check: real phone, signed APK, deployed server |
 
-**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone, the first signed APK, then the deployment of version 1. The pull request for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) is still open; lots 2 to 8 are on the branch `lots-2-to-8`, not pushed yet.
+**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone and the first signed APK. Lots 2 to 8 are deployed on the server since 2026-12-21, with the search by AI assistants off. The pull request for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) is still open; lots 2 to 8 are on the branch `lots-2-to-8`.
 
 ## Lot 0: decisions and tools
 
@@ -299,3 +299,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 6: link previews, the download page and the new-version notice |
 | 2026-12-20 | Lot 7: search by an AI assistant through MCP, off by default |
 | 2026-12-20 | Lot 8: design review, installation and restore on a clean Ubuntu, the 13 acceptance points. Two installation gaps found and fixed |
+| 2026-12-21 | Lots 2 to 8 deployed on the server, databases backed up first. Website, sign-in and API checked from outside; the other application on the server still runs |
