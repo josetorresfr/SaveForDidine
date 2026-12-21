@@ -94,7 +94,7 @@ class Site(BaseHTTPRequestHandler):
 
     def do_GET(self):
         Site.asked.append(f"{self.headers['Host']} {self.path}")
-        status, headers, body = Site.pages.get(self.path, (404, {}, b""))
+        status, headers, body = Site.pages.get(self.path.split("?")[0], (404, {}, b""))
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
@@ -173,6 +173,61 @@ def test_a_picture_that_fails_keeps_the_title(site, tmp_path):
     Site.pages = {"/": (200, {"Content-Type": "text/html"}, page)}
     found = previews.fetch(fetcher, f"{base}/", tmp_path / "p")
     assert (found.title, found.picture) == ("Soupe au potiron", None)
+
+
+@pytest.mark.parametrize(
+    ("url", "id"),
+    [
+        ("https://youtu.be/_ub0SNL868M?si=AV6wkJY0V-fukZxJ", "_ub0SNL868M"),
+        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42", "dQw4w9WgXcQ"),
+        ("https://m.youtube.com/watch?feature=share&v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+        ("https://youtube.com/shorts/aBcDeFgHiJk", "aBcDeFgHiJk"),
+        ("https://www.youtube.com/live/aBcDeFgHiJk?feature=shared", "aBcDeFgHiJk"),
+        ("https://www.youtube-nocookie.com/embed/aBcDeFgHiJk", "aBcDeFgHiJk"),
+        ("https://www.youtube.com/@gmk01", None),
+        ("https://www.youtube.com/watch?v=short", None),
+        ("https://youtu.be/", None),
+        ("https://notyoutube.com/watch?v=dQw4w9WgXcQ", None),
+    ],
+)
+def test_youtube_videos_are_recognised(url, id):
+    assert previews.video_id(url) == id
+
+
+@pytest.fixture
+def youtube(site, monkeypatch):
+    """YouTube's services, answered by the test site."""
+    fetcher, base = site
+    monkeypatch.setattr(previews, "OEMBED", f"{base}/oembed?format=json&url=")
+    monkeypatch.setattr(previews, "VIDEO_PICTURE", base + "/vi/{id}/hqdefault.jpg")
+    return fetcher
+
+
+def test_a_youtube_video_never_reads_its_page(youtube, tmp_path):
+    """The page may be the "are you a bot" one: " - YouTube", without a picture."""
+    answer = b'{"title": "Cauchemar  au volant", "thumbnail_url": "https://i.ytimg.com/x.jpg"}'
+    Site.pages = {
+        "/oembed": (200, {"Content-Type": "application/json"}, answer),
+        "/vi/_ub0SNL868M/hqdefault.jpg": (200, {"Content-Type": "image/jpeg"}, picture()),
+    }
+    found = previews.fetch(youtube, "https://youtu.be/_ub0SNL868M?si=AV6wkJY0V-fukZxJ", tmp_path / "p")
+    assert found.title == "Cauchemar au volant"
+    assert found.picture and found.picture.read_bytes() == picture()
+    assert [a.split(" ")[1].split("?")[0] for a in Site.asked] == ["/oembed", "/vi/_ub0SNL868M/hqdefault.jpg"]
+    assert "url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D_ub0SNL868M" in Site.asked[0]
+
+
+def test_a_private_video_keeps_its_picture_if_any(youtube, tmp_path):
+    Site.pages = {"/vi/aBcDeFgHiJk/hqdefault.jpg": (200, {"Content-Type": "image/jpeg"}, picture())}
+    found = previews.fetch(youtube, "https://www.youtube.com/watch?v=aBcDeFgHiJk", tmp_path / "p")
+    assert found.title is None
+    assert found.picture is not None
+
+
+def test_youtube_down_is_tried_again_later(youtube, tmp_path):
+    Site.pages = {"/oembed": (503, {}, b"")}
+    with pytest.raises(httpx.HTTPStatusError):
+        previews.fetch(youtube, "https://youtu.be/aBcDeFgHiJk", tmp_path / "p")
 
 
 # --- The worker

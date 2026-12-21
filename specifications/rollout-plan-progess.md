@@ -178,7 +178,7 @@ With 10,000 items on the emulator: received in 25 s, once; a search answers at o
 
 | Work | State | Notes |
 |---|---|---|
-| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs |
+| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs. YouTube videos are read from YouTube's oEmbed service and image server, not from their page, which YouTube often replaces for a server with an "are you a bot" page |
 | Protection of the private network | Done | Every address of a name is checked, IPv4 and IPv6, including IPv4 hidden in IPv6. The connection goes to the address checked, and each redirect is checked again |
 | Download page, after signing in | Done | Version, what is new, the SHA-256 and the steps to install, in French and English |
 | Notice of a new version in the application | Done | Once each time the application starts; "Install" opens the download page |
@@ -267,11 +267,12 @@ Run on 2026-12-20, on the development PC, unless stated otherwise; the GitHub ch
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
 | **All five GitHub checks**, on `main` | Passed on every push since the merges, checked up to 2026-12-21. No warning since the move to the current GitHub actions |
-| Server tests, style and format | 133 passed |
+| Server tests, style and format | 146 passed, on 2026-12-21 after the YouTube fix |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
 | Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on; run again after the lot 8 fixes |
 | End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`), with lot 1 |
+| Deployed server after the YouTube fix | Deployment check passed; the YouTube link saved before the fix was read again and got its title and picture |
 | Deployed server after lots 2 to 8, from outside | Website, sign-in, API and download page answer; the library needs signing in; the Keycloak console stays closed; the search by AI assistants is off. The end-to-end checks were not run there again |
 | Android unit tests and lint | 35 passed, no lint error |
 | Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
@@ -306,3 +307,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-21 | Both pull requests merged into `main`, after all five GitHub checks passed on each. Their branches deleted |
 | 2026-12-21 | GitHub checks moved to the current versions of their actions, which run on Node.js 24: the deprecation warnings are gone |
 | 2026-12-21 | Folders reorganised: source code in `application/`, maintainer scripts in `build/` (images to Docker Hub, signed APK), server kit in `deploy/` with the APK in `deploy/apk`, sent by `deploy.ps1` and mounted in the `api` container instead of being copied into its image. On the PC: website tests, Android unit tests, stack rebuilt and the APK read through the mount. `deploy.ps1` and the build scripts not run against a real server or Docker Hub |
+| 2026-12-21 | Fix: a YouTube link saved on the server got the title " - YouTube" and no picture, because YouTube answered with its "are you a bot" page. YouTube videos now use its oEmbed service and image server. Deployed; the link already saved was read again |

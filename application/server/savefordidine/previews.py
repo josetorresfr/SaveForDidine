@@ -6,7 +6,9 @@ address that was checked, each redirect checked again, and small limits on time 
 """
 
 import ipaddress
+import json
 import logging
+import re
 import socket
 import time
 from collections.abc import Callable, Iterator
@@ -14,7 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import httpx
 
@@ -30,6 +32,20 @@ MAX_TITLE = 500
 TITLES = ("og:title", "twitter:title")
 PICTURES = ("og:image:secure_url", "og:image", "og:image:url", "twitter:image")
 AGENT = "Mozilla/5.0 (compatible; SaveForDidine preview)"
+#: YouTube often answers a server with its "are you a bot" page, which has neither title nor picture:
+#: its videos are read from the service YouTube offers for this, and their picture from its image server
+YOUTUBE = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+}
+VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+OEMBED = "https://www.youtube.com/oembed?format=json&url="
+VIDEO_PICTURE = "https://i.ytimg.com/vi/{id}/hqdefault.jpg"
+MAX_OEMBED = 64 * 1024
 
 Address = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -176,9 +192,56 @@ def _clean(text: str | None) -> str | None:
     return text[:MAX_TITLE] or None
 
 
+def video_id(url: str) -> str | None:
+    """The video of a YouTube address: youtu.be/ID, /watch?v=ID, /shorts/ID, /live/ID or /embed/ID."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    path = parts.path.split("/")
+    if host == "youtu.be":
+        found = path[1] if len(path) > 1 else ""
+    elif host in YOUTUBE:
+        if parts.path == "/watch":
+            found = parse_qs(parts.query).get("v", [""])[0]
+        elif len(path) > 2 and path[1] in ("shorts", "live", "embed", "v"):
+            found = path[2]
+        else:
+            return None
+    else:
+        return None
+    return found if VIDEO_ID.fullmatch(found) else None
+
+
+def _picture(fetcher: Fetcher, url: str, picture_to: Path, deadline: float) -> Path | None:
+    try:
+        data, _, _ = fetcher.read(url, "image/*", MAX_IMAGE, deadline)
+    except (Refused, httpx.HTTPError) as e:
+        log.info("preview picture not read: %s", type(e).__name__)
+        return None
+    picture_to.write_bytes(data)
+    return picture_to
+
+
+def _video(fetcher: Fetcher, id: str, picture_to: Path, deadline: float) -> Preview:
+    """A video that is private or removed has no title (an error 401, 403 or 404), and is not tried again."""
+    title = None
+    watch = f"https://www.youtube.com/watch?v={id}"
+    try:
+        body, _, _ = fetcher.read(OEMBED + quote(watch, safe=""), "application/json", MAX_OEMBED, deadline)
+        answer = json.loads(body)
+        title = _clean(answer.get("title")) if isinstance(answer, dict) else None
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code >= 500:
+            raise
+        log.info("video without a title: %s", e.response.status_code)
+    return Preview(title, _picture(fetcher, VIDEO_PICTURE.format(id=id), picture_to, deadline + TIME_LIMIT))
+
+
 def fetch(fetcher: Fetcher, url: str, picture_to: Path) -> Preview:
     """Reads the page, then its picture if it has one. A picture that fails does not lose the title."""
     deadline = time.monotonic() + TIME_LIMIT
+    video = video_id(url)
+    if video:
+        return _video(fetcher, video, picture_to, deadline)
     body, response, final = fetcher.read(url, "text/html,application/xhtml+xml", MAX_PAGE, deadline)
     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
     if kind not in ("text/html", "application/xhtml+xml", ""):
@@ -187,12 +250,5 @@ def fetch(fetcher: Fetcher, url: str, picture_to: Path) -> Preview:
     page.feed(body.decode(response.encoding or "utf-8", errors="replace"))
     title = _clean(next((page.meta[k] for k in TITLES if page.meta.get(k)), page.title))
     image = next((page.meta[k] for k in PICTURES if page.meta.get(k)), None)
-    picture = None
-    if image:
-        try:
-            data, _, _ = fetcher.read(urljoin(final, image), "image/*", MAX_IMAGE, deadline + TIME_LIMIT)
-            picture_to.write_bytes(data)
-            picture = picture_to
-        except (Refused, httpx.HTTPError) as e:
-            log.info("preview picture not read: %s", type(e).__name__)
+    picture = _picture(fetcher, urljoin(final, image), picture_to, deadline + TIME_LIMIT) if image else None
     return Preview(title, picture)
