@@ -1,0 +1,130 @@
+# Installing SaveForDidine
+
+Needs Docker with Compose, and Python 3 for the settings script.
+
+## On a development PC
+
+```bash
+cd deploy
+python init_env.py
+docker compose up -d --build
+```
+
+| Address | What |
+|---|---|
+| http://localhost:8095 | Website |
+| http://127.0.0.1:8195/auth/admin | Keycloak administration console |
+
+To open the console on the website's port instead, at http://localhost:8095/auth/admin, add this line to `.env` and run
+`docker compose up -d --build` again. Never do this on a server: it would make the console public.
+
+```
+DEV_ADMIN_URL=http://localhost:8095/auth
+```
+
+## On a server
+
+The script runs on a Windows PC and works on the server over SSH.
+
+### What you need
+
+- An Ubuntu server with Docker, Compose and Python 3, and ports 80 and 443 open
+- A domain name pointing to the server
+- **SSH keys set up on both sides, before the first deployment:** the private key on the Windows PC, its public key on
+  the Ubuntu server. The script never asks for a password
+- On the server, `root` or an account of the `docker` group
+
+### SSH keys
+
+In PowerShell, on the PC:
+
+1. Create the two keys, unless `%USERPROFILE%\.ssh\id_ed25519` already exists. Do not overwrite an existing key.
+
+   ```powershell
+   ssh-keygen -t ed25519
+   ```
+
+2. Add the **public** key to the server. This asks for the password of the server account, one last time.
+
+   ```powershell
+   Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub | ssh ubuntu@savefordidine.example.org "umask 077; mkdir -p .ssh; tr -d '\r' >> .ssh/authorized_keys"
+   ```
+
+3. Check: this must answer `ok` without asking for a password.
+
+   ```powershell
+   ssh -o BatchMode=yes ubuntu@savefordidine.example.org "echo ok"
+   ```
+
+The file without `.pub` is the private key: it stays on the PC, and is never copied to the server, sent or committed.
+If it has a passphrase, load it first with `ssh-add`; the Windows service "OpenSSH Authentication Agent" must be running.
+
+### Install or update
+
+```powershell
+cd deploy
+.\deploy.ps1 savefordidine.example.org -SshUser ubuntu
+```
+
+| Option | Use |
+|---|---|
+| `-SshUser` | Account on the server; `root` by default |
+| `-SshHost` | Address for SSH, when it is not the domain name |
+| `-ExistingProxy` | The server already has a reverse proxy. Send the domain name to `127.0.0.1:8095`, passing `Host` and `X-Forwarded-Proto` |
+| `-Build` | Build the images on the server instead of downloading them |
+
+**No image is published yet: use `-Build` until the first release.**
+
+The files go to `~/savefordidine` on the server. Its secrets are created there by the first installation, and stay there.
+Without `-ExistingProxy`, Caddy obtains the HTTPS certificate. The same command updates the server: it first copies the
+databases to `~/savefordidine/backups`. These copies hold personal data and are never deleted automatically.
+
+If Windows refuses to run the script, start it with
+`powershell -ExecutionPolicy Bypass -File .\deploy.ps1 savefordidine.example.org`.
+
+## Accounts
+
+The administration console listens on the server only. From another computer, open an SSH tunnel first, then use the
+same address as on a development PC:
+
+```bash
+ssh -L 8195:127.0.0.1:8195 user@server
+```
+
+1. Sign in with `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD`, from `deploy/.env` (on a server, `~/savefordidine/deploy/.env`).
+2. In the `master` realm, create your own administrator with the `admin` role. Sign in with it, then delete the
+   temporary one.
+3. Empty `KEYCLOAK_ADMIN_PASSWORD` in `.env` and run `docker compose up -d`.
+4. In the `savefordidine` realm, create one user per person, with a temporary password.
+
+## Good to know
+
+- `docker compose down` keeps the data. **`docker compose down -v` deletes all of it.**
+- `.env` holds every secret. Keep a copy in a password manager, never in Git.
+- There is no regular backup yet, only the copy made before an update: do not store real data before lot 4 of the [rollout plan](../specifications/rollout-plan.md).
+- If `PUBLIC_URL`, `WEB_CLIENT_SECRET` or `ACCOUNT_CLIENT_SECRET` changes, the administrator password must be set in `.env` for that start.
+- A `.env` created before the "My account" page has no `ACCOUNT_CLIENT_SECRET`: add one, with a value from
+  `python3 -c "import secrets; print(secrets.token_hex(24))"`.
+
+## End-to-end checks
+
+On a running development stack. They create their own accounts and delete them.
+
+```bash
+pip install -r tests/e2e/requirements.txt
+pytest tests/e2e
+```
+
+## Publishing a version
+
+For the maintainer. [`release.ps1`](release.ps1) runs the website tests, builds both images for Intel/AMD and ARM servers,
+and publishes them on Docker Hub, in public. The other tests run on GitHub: check them first.
+
+1. Write the new version in `compose.yaml`, for both images, and commit.
+2. Run `docker login` once on the PC.
+3. Try, then publish:
+
+```powershell
+.\release.ps1 0.1.0 -DryRun
+.\release.ps1 0.1.0
+```

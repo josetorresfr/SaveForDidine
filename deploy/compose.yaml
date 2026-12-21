@@ -1,0 +1,173 @@
+# SaveForDidine: the whole server.
+#   python3 init_env.py            creates .env with random secrets
+#   docker compose up -d --build   builds and starts
+# Without --build, the published images are downloaded. release.ps1 publishes them; their version is written below.
+name: savefordidine
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-keycloak-env: &keycloak-env
+  KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+  KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+  KC_HOSTNAME_ADMIN: ${DEV_ADMIN_URL:-http://127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8195}/auth}
+  SFD_PUBLIC_URL: ${PUBLIC_URL:?run init_env.py first}
+  SFD_WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?run init_env.py first}
+  SFD_ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:?missing in .env, see README.md}
+
+services:
+  web:
+    <<: *hardening
+    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-web:${SFD_VERSION:-0.1.0}
+    build: { context: .., dockerfile: web/Dockerfile }
+    environment:
+      SFD_PUBLIC_URL: ${PUBLIC_URL}
+      SFD_COOKIE_FLAGS: ${COOKIE_FLAGS-; Secure}
+      # development only: also serves the administration console on the website's port
+      SFD_ADMIN_PATHS: "${DEV_ADMIN_URL:+|admin|realms/master/}"
+    ports: ["127.0.0.1:${WEB_PORT:-8095}:8080"]
+    networks: [front]
+    depends_on:
+      api: { condition: service_healthy }
+      oauth2-proxy: { condition: service_started }
+      keycloak: { condition: service_healthy }
+
+  api:
+    <<: *hardening
+    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.1.0}
+    build: { context: .., dockerfile: server/Dockerfile }
+    environment:
+      DATABASE_URL: postgresql+psycopg://savefordidine:${APP_DB_PASSWORD:?run init_env.py first}@postgres/savefordidine
+      OIDC_ISSUER: ${PUBLIC_URL}/auth/realms/savefordidine
+      OIDC_JWKS_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/certs
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET}
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [front, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Website sessions: signs in with Keycloak and keeps the tokens in an encrypted cookie.
+  oauth2-proxy:
+    <<: *hardening
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_CLIENT_ID: savefordidine-web
+      OAUTH2_PROXY_CLIENT_SECRET: ${WEB_CLIENT_SECRET}
+      OAUTH2_PROXY_COOKIE_SECRET: ${COOKIE_SECRET:?run init_env.py first}
+      OAUTH2_PROXY_COOKIE_NAME: sfd_session
+      OAUTH2_PROXY_COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: 720h
+      # shorter than the 5 minutes of an access token
+      OAUTH2_PROXY_COOKIE_REFRESH: ${COOKIE_REFRESH:-4m}
+      OAUTH2_PROXY_REDIRECT_URL: ${PUBLIC_URL}/oauth2/callback
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${PUBLIC_URL}/auth/realms/savefordidine
+      # the browser uses the public address, the containers talk to each other directly
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_LOGIN_URL: ${PUBLIC_URL}/auth/realms/savefordidine/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/token
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/certs
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: http://keycloak:8080/auth/realms/savefordidine/protocol/openid-connect/logout?id_token_hint={id_token}
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_SCOPE: openid
+      # accounts are identified by their permanent identifier; an e-mail address is not required
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      # only the containers of this stack can reach it
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"
+      OAUTH2_PROXY_UPSTREAMS: static://202
+    networks: [front]
+    depends_on:
+      keycloak: { condition: service_healthy }
+
+  keycloak:
+    <<: *hardening
+    image: &keycloak-image quay.io/keycloak/keycloak:26.8.3
+    command: ["start", "--import-realm"]
+    environment:
+      <<: *keycloak-env
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run init_env.py first}
+      KC_HOSTNAME: ${PUBLIC_URL}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_CACHE: local
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx640m
+    volumes:
+      - ../keycloak/realm-savefordidine.json:/opt/keycloak/data/import/realm-savefordidine.json:ro
+    # administration console: this machine only (SSH tunnel from outside)
+    ports: ["127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8195}:8080"]
+    healthcheck:
+      # the status code, not the text: the answer contains "UP" for some checks even while it is down
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks: [front, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  keycloak-setup:
+    <<: *hardening
+    image: *keycloak-image
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/setup.sh"]
+    environment: *keycloak-env
+    volumes: ["../keycloak/setup.sh:/opt/setup.sh:ro"]
+    networks: [front]
+    depends_on:
+      keycloak: { condition: service_healthy }
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run init_env.py first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # over TCP: the temporary server used during the first initialisation does not answer there
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [data]
+
+  # HTTPS certificates, unless the server already has a reverse proxy (COMPOSE_PROFILES=https).
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment: { PUBLIC_URL: "${PUBLIC_URL}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [front]
+
+networks:
+  front: {}
+  data: { internal: true }
+
+volumes:
+  postgres: {}
+  caddy: {}

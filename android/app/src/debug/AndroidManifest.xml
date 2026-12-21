@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug build only: the development stack, through "adb reverse tcp:8095 tcp:8095" -->
+    <application android:networkSecurityConfig="@xml/localhost_only" />
+</manifest>

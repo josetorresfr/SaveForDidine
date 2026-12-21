@@ -1,0 +1,23 @@
+<resources>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved!</string>
+    <string name="error_no_link">This text contains no link: nothing was saved.</string>
+    <string name="error_not_image">This image format is not accepted: nothing was saved.</string>
+    <string name="error_too_big">This image is over 20 MB: nothing was saved.</string>
+    <string name="error_failed">Saving failed. Try again.</string>
+    <string name="empty">Nothing yet. Share a link or an image from another application.</string>
+    <string name="image">Image</string>
+    <string name="saved_in">Saved in %1$d ms</string>
+    <string name="closed_in">Closed in %1$d ms</string>
+    <string name="server_address">Server address</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="check_again">Check</string>
+    <string name="signed_in_as">Signed in: %1$s</string>
+    <string name="signed_in_since">Since %1$s</string>
+    <string name="last_check">Last successful check: %1$s</string>
+    <string name="session_ended">The session has ended. Sign in again.</string>
+    <string name="server_unreachable">The server cannot be reached for now. You stay signed in.</string>
+    <string name="error_server">No SaveForDidine server answers at this address.</string>
+    <string name="error_sign_in">Sign-in failed. Try again.</string>
+</resources>
