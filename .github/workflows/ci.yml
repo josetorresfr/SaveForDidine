@@ -12,7 +12,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 } # the whole history
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact --no-banner
 
@@ -28,7 +28,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://postgres:test@localhost/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pipx install uv
       - run: uv sync --frozen
       - run: uv run ruff check .
@@ -39,8 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - run: npm run lint
@@ -51,8 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       # The trial build is signed with a throwaway debug key: the real key never leaves José's PC
       - run: sh gradlew testDebugUnitTest lintTrial assembleTrial
@@ -62,7 +62,7 @@ jobs:
     # The search by AI assistants is on here, so that its checks run, with the address of their listener
     env: { COOKIE_REFRESH: 20s, MCP_ENABLED: "true", AI_REDIRECT_URIS: "http://127.0.0.1:8977/callback" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 deploy/init_env.py
       - run: docker compose up -d --build
         working-directory: deploy
