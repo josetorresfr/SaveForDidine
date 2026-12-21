@@ -1,9 +1,9 @@
 {
-  "version_code": 4,
-  "version_name": "0.4",
-  "sha256": "4e1fe74f4fb7cd4c2b322fad5b8bf63dfb701fe76c454480c8ea54a913dc2ba3",
+  "version_code": 5,
+  "version_name": "0.5",
+  "sha256": "d41cf0dfdd837eb467ba30ba1cc8862fad79f42a6c0a14d9059eace873773834",
   "notes": {
-    "fr": "Première version",
-    "en": "First release"
+    "fr": "Le portrait de Didine en entier sur l'écran de connexion",
+    "en": "Didine's whole portrait on the sign-in screen"
   }
 }
