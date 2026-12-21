@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
-  For the maintainer: builds the two images for Intel/AMD and ARM servers and publishes them on Docker Hub.
+  For the maintainer: builds the server's two images (api and web) for Intel/AMD and ARM servers, and
+  publishes them on Docker Hub: https://hub.docker.com/u/josetorrescourriel
 
 .DESCRIPTION
-  Before: write the new version in compose.yaml, commit, and run "docker login" once on this PC.
+  Before: write the new version in deploy/compose.yaml, commit, and run "docker login" once on this PC.
+  Needs Docker Desktop (with buildx) and Node.js 24.
   The images are PUBLIC. Nothing is published unless the website tests pass and both images build.
   The server, Android and end-to-end tests run on GitHub: check that they passed for this commit.
 
 .EXAMPLE
-  .\release.ps1 0.1.0
-  .\release.ps1 0.1.0 -DryRun    tests and builds, publishes nothing
+  .\build\build-server.ps1 0.1.0
+  .\build\build-server.ps1 0.1.0 -DryRun    tests and builds, publishes nothing
 #>
 [CmdletBinding()]
 param(
@@ -29,9 +31,9 @@ function Assert-Success([string]$Step) {
 
 Push-Location (Split-Path $PSScriptRoot)
 try {
-    $compose = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'compose.yaml'))
+    $compose = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\deploy\compose.yaml'))
     if ([regex]::Matches($compose, [regex]::Escape("`${SFD_VERSION:-$Version}")).Count -ne 2) {
-        throw "compose.yaml does not name version $Version for both images: change it and commit first."
+        throw "deploy/compose.yaml does not name version $Version for both images: change it and commit first."
     }
     $changes = git status --porcelain
     Assert-Success 'git status'
@@ -50,7 +52,7 @@ try {
     }
 
     Write-Host '>> Testing the website'
-    Push-Location web
+    Push-Location application/web
     try {
         npm ci --no-audit --no-fund; Assert-Success 'npm ci'
         npm run lint; Assert-Success 'Website style check'
@@ -62,7 +64,7 @@ try {
     $revision = git rev-parse HEAD
     $outputs = if ($DryRun) { , 'type=cacheonly' } else { 'type=cacheonly', 'type=registry' }
     foreach ($output in $outputs) {
-        foreach ($image in @{ name = 'api'; file = 'server/Dockerfile' }, @{ name = 'web'; file = 'web/Dockerfile' }) {
+        foreach ($image in @{ name = 'api'; file = 'application/server/Dockerfile' }, @{ name = 'web'; file = 'application/web/Dockerfile' }) {
             $tag = "$Account/savefordidine-$($image.name)"
             Write-Host ">> $(if ($output -eq 'type=registry') { 'Publishing' } else { 'Building' }) $tag"
             docker buildx build --platform linux/amd64,linux/arm64 -f $image.file `

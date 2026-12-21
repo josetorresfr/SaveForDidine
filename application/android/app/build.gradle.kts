@@ -20,7 +20,7 @@ android {
         manifestPlaceholders["appAuthRedirectScheme"] = "com.savefordidine.app"
     }
 
-    // The signing key stays on the PC of the person who publishes: see android/README.md
+    // The signing key stays on the PC of the person who publishes: see application/android/README.md
     val keystore = rootProject.file("keystore.properties")
     if (keystore.exists()) {
         val keys = Properties().apply { keystore.inputStream().use(::load) }

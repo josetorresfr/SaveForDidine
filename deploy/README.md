@@ -1,6 +1,21 @@
 # Installing SaveForDidine
 
+Everything a server needs. The short version, for a server that downloads the images from Docker Hub, is in the
+[README at the root](../README.md#installing-your-own-server-with-the-images-of-docker-hub); this guide has the details.
+
 Needs Docker with Compose, and Python 3 for the settings script.
+
+| File | Contents |
+|---|---|
+| [`deploy.ps1`](deploy.ps1) | Installs or updates a server of your choice, from a Windows PC, over SSH |
+| [`compose.yaml`](compose.yaml) | The containers, and the version of the images to download from Docker Hub |
+| [`init_env.py`](init_env.py), [`.env.example`](.env.example) | Create `.env`, with random secrets; `.env` itself is never committed |
+| [`Caddyfile`](Caddyfile) | HTTPS certificate and reverse proxy, unless the server already has one |
+| [`postgres/init.sh`](postgres/init.sh) | Creates the two databases at the very first start |
+| [`backup.sh`](backup.sh), [`restore.sh`](restore.sh) | Backup and restore, run on the server |
+| [`apk/`](apk/README.md) | The Android application that the server offers for download |
+
+The server also needs [`application/keycloak`](../application/keycloak/README.md), which `deploy.ps1` sends with this folder.
 
 ## On a development PC
 
@@ -82,12 +97,19 @@ cd deploy
 
 **No image is published yet: use `-Build` until the first release.**
 
-The files go to `~/savefordidine` on the server. Its secrets are created there by the first installation, and stay there.
+The files go to `~/savefordidine` on the server: this folder, with the APK of `apk/`, and `application/keycloak`. Its secrets are created there by the first installation, and stay there.
 Without `-ExistingProxy`, Caddy obtains the HTTPS certificate. The same command updates the server: it first copies the
 databases to `~/savefordidine/backups`. These copies hold personal data and are never deleted automatically.
 
 If Windows refuses to run the script, start it with
 `powershell -ExecutionPolicy Bypass -File .\deploy.ps1 savefordidine.example.org`.
+
+## The Android application
+
+`deploy.ps1` sends [`apk/`](apk/README.md) to the server at each run; the `api` container reads it there. Signed-in
+people install the application from the website's **Download** page, on their phone, and the application tells them
+when a newer one exists. To offer a new version: [`build/build-apk.ps1`](../build/README.md#android-application-to-deployapk),
+commit, then run `deploy.ps1` again. Until the first release, the download page says that no version is available.
 
 ## Accounts
 
@@ -167,21 +189,12 @@ docker compose exec api python -m savefordidine.admin delete-library <ID>
 On a running development stack. They create their own accounts and delete them.
 
 ```bash
-pip install -r tests/e2e/requirements.txt
+pip install -r application/tests/e2e/requirements.txt
 playwright install chromium
-pytest tests/e2e
+pytest application/tests/e2e
 ```
 
 ## Publishing a version
 
-For the maintainer. [`release.ps1`](release.ps1) runs the website tests, builds both images for Intel/AMD and ARM servers,
-and publishes them on Docker Hub, in public. The other tests run on GitHub: check them first.
-
-1. Write the new version in `compose.yaml`, for both images, and commit.
-2. Run `docker login` once on the PC.
-3. Try, then publish:
-
-```powershell
-.\release.ps1 0.1.0 -DryRun
-.\release.ps1 0.1.0
-```
+For the maintainer: building the images and publishing them on Docker Hub, and building the signed APK into `apk/`,
+are explained in [`build/README.md`](../build/README.md).

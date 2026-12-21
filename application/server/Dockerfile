@@ -1,19 +1,18 @@
-# Build context: repository root
+# Build context: repository root. The APK is not in the image: compose.yaml mounts deploy/apk on /app/apk
 FROM python:3.14.9-slim AS deps
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 RUN pip install --no-cache-dir uv
 WORKDIR /app
-COPY server/pyproject.toml server/uv.lock ./
+COPY application/server/pyproject.toml application/server/uv.lock ./
 RUN uv sync --frozen --no-dev
 
 FROM python:3.14.9-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 COPY --from=deps /app/.venv ./.venv
-COPY server/alembic.ini ./
-COPY server/migrations ./migrations
-COPY server/savefordidine ./savefordidine
-COPY apk ./apk
+COPY application/server/alembic.ini ./
+COPY application/server/migrations ./migrations
+COPY application/server/savefordidine ./savefordidine
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app && install -d -o app /data
 USER app
 EXPOSE 8000

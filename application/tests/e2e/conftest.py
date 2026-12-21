@@ -18,7 +18,7 @@ import pytest
 
 ENV = dict(
     line.split("=", 1)
-    for line in (Path(__file__).parents[2] / "deploy/.env").read_text(encoding="utf-8").splitlines()
+    for line in (Path(__file__).parents[3] / "deploy/.env").read_text(encoding="utf-8").splitlines()
     if "=" in line and not line.startswith("#")
 )
 PUBLIC = ENV["PUBLIC_URL"]

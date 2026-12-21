@@ -20,7 +20,7 @@ Open this folder in Android Studio, or use a command line with a JDK 21 or later
 
 ## Try it with the development server
 
-With the [server running on the PC](../deploy/README.md) and a phone or an emulator connected:
+With the [server running on the PC](../../deploy/README.md) and a phone or an emulator connected:
 
 ```
 adb reverse tcp:8095 tcp:8095
@@ -41,7 +41,7 @@ An application can only be updated by a version signed with the same key. **If t
    keytool -genkeypair -v -keystore savefordidine.keystore -alias savefordidine -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-2. Describe it in `android/keystore.properties`. Git ignores this file:
+2. Describe it in `application/android/keystore.properties`. Git ignores this file:
 
    ```
    storeFile=C:/path/to/savefordidine.keystore
@@ -51,20 +51,12 @@ An application can only be updated by a version signed with the same key. **If t
    ```
 
 3. Increase `versionCode` and `versionName` in `app/build.gradle.kts`.
-4. Run `./gradlew assembleRelease`. The application is `app/build/outputs/apk/release/app-release.apk`.
-
-Without `keystore.properties`, the release build is made but not signed, and no phone accepts it.
-
-5. Check the signature, and that the certificate is the same as in the previous release:
+4. From the root of the repository, run [`build/build-apk.ps1`](../../build/README.md#android-application-to-deployapk) with what is new in both languages. It runs the tests, builds `app/build/outputs/apk/release/app-release.apk`, checks with `apksigner` that it is signed with the same certificate as the previous release, and saves it in `deploy/apk`. It refuses a version that is not higher than the previous one.
 
    ```
-   apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+   .\build\build-apk.ps1 -Fr "Nouveautés" -En "What's new"
    ```
 
-6. Publish it, with what is new in both languages. The script refuses a version that is not higher than the previous one:
+5. Commit `deploy/apk/savefordidine.apk` and `deploy/apk/version.json`, then deploy the server with `deploy/deploy.ps1`, which sends the APK. The website's download page offers the new version, and the application tells people that it exists.
 
-   ```
-   python ../apk/publish.py app/build/outputs/apk/release/app-release.apk --fr "Nouveautés" --en "What's new"
-   ```
-
-7. Commit `apk/savefordidine.apk` and `apk/version.json`, then deploy the server. The website's download page offers the new version, and the application tells people that it exists.
+Without `keystore.properties`, the script stops: an unsigned release is refused by every phone.

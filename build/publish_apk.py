@@ -1,9 +1,10 @@
-"""Puts a signed release of the application in this folder, with its version.json.
+"""Puts a signed release of the application in deploy/apk, with its version.json.
 
-    python apk/publish.py path/to/app-release.apk --fr "Nouveautés" --en "What's new"
+    python build/publish_apk.py path/to/app-release.apk --fr "Nouveautés" --en "What's new"
 
-The version is read from android/app/build.gradle.kts, so build the APK from the same commit. Check its
-signature with apksigner first (android/README.md, "Release").
+build-apk.ps1 runs it after building and checking the APK. The version is read from
+application/android/app/build.gradle.kts, so build the APK from the same commit. Check its signature with
+apksigner first (application/android/README.md, "Release").
 """
 
 import argparse
@@ -13,8 +14,9 @@ import re
 import shutil
 from pathlib import Path
 
-HERE = Path(__file__).parent
-GRADLE = HERE.parent / "android" / "app" / "build.gradle.kts"
+ROOT = Path(__file__).parent.parent
+HERE = ROOT / "deploy" / "apk"  # where deploy.ps1 takes it from
+GRADLE = ROOT / "application" / "android" / "app" / "build.gradle.kts"
 LIMIT = 50 * 1024 * 1024  # GitHub refuses files over 100 MB, and Git keeps every release
 
 

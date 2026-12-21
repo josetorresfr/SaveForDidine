@@ -1,7 +1,8 @@
 # SaveForDidine: the whole server.
 #   python3 init_env.py            creates .env with random secrets
 #   docker compose up -d --build   builds and starts
-# Without --build, the published images are downloaded. release.ps1 publishes them; their version is written below.
+# Without --build, the published images are downloaded from Docker Hub. ../build/build-server.ps1 publishes them;
+# their version is written below. The Android application is not in an image: it is read from ./apk.
 name: savefordidine
 
 x-hardening: &hardening
@@ -23,7 +24,7 @@ services:
   web:
     <<: *hardening
     image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-web:${SFD_VERSION:-0.1.0}
-    build: { context: .., dockerfile: web/Dockerfile }
+    build: { context: .., dockerfile: application/web/Dockerfile }
     environment:
       SFD_PUBLIC_URL: ${PUBLIC_URL}
       SFD_COOKIE_FLAGS: ${COOKIE_FLAGS-; Secure}
@@ -39,7 +40,7 @@ services:
   api: &api
     <<: *hardening
     image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.1.0}
-    build: { context: .., dockerfile: server/Dockerfile }
+    build: { context: .., dockerfile: application/server/Dockerfile }
     environment:
       DATABASE_URL: postgresql+psycopg://savefordidine:${APP_DB_PASSWORD:?run init_env.py first}@postgres/savefordidine
       OIDC_ISSUER: ${PUBLIC_URL}/auth/realms/savefordidine
@@ -50,7 +51,10 @@ services:
       MCP_ENABLED: ${MCP_ENABLED:-false}
     read_only: true
     tmpfs: [/tmp]
-    volumes: ["images:/data"]
+    volumes:
+      - images:/data
+      # the APK offered on the download page, put there by ../build/build-apk.ps1
+      - ./apk:/app/apk:ro
     networks: [front, data]
     depends_on:
       postgres: { condition: service_healthy }
@@ -127,8 +131,8 @@ services:
       KC_CACHE: local
       JAVA_OPTS_KC_HEAP: -Xms256m -Xmx640m
     volumes:
-      - ../keycloak/realm-savefordidine.json:/opt/keycloak/data/import/realm-savefordidine.json:ro
-      - ../keycloak/themes/savefordidine:/opt/keycloak/themes/savefordidine:ro
+      - ../application/keycloak/realm-savefordidine.json:/opt/keycloak/data/import/realm-savefordidine.json:ro
+      - ../application/keycloak/themes/savefordidine:/opt/keycloak/themes/savefordidine:ro
     # administration console: this machine only (SSH tunnel from outside)
     ports: ["127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8195}:8080"]
     healthcheck:
@@ -148,7 +152,7 @@ services:
     restart: "no"
     entrypoint: ["/bin/bash", "/opt/setup.sh"]
     environment: *keycloak-env
-    volumes: ["../keycloak/setup.sh:/opt/setup.sh:ro"]
+    volumes: ["../application/keycloak/setup.sh:/opt/setup.sh:ro"]
     networks: [front]
     depends_on:
       keycloak: { condition: service_healthy }

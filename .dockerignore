@@ -5,5 +5,9 @@
 **/.pytest_cache
 **/.env
 .git
-android
+application/android
 specifications
+# The APK reaches the server through deploy/, never through an image
+deploy
+build
+*.apk

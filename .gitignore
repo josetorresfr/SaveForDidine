@@ -28,5 +28,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .gradle/
-build/
+# Android build output (the root build/ folder holds the build scripts)
+application/android/**/build/
 local.properties

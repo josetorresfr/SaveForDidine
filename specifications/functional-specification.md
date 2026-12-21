@@ -177,7 +177,7 @@ Empty, loading, offline and error states must be designed for each screen that c
 
 ### 8.1 Identity
 
-The illustrations in [`didine-pictures`](../didine-pictures) set the tone: warm, personal and cheerful.
+The illustrations in [`didine-pictures`](../application/didine-pictures) set the tone: warm, personal and cheerful.
 
 | File | Use |
 |---|---|

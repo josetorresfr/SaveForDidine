@@ -52,7 +52,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | Provision the server, point the domain name to it | Done | An existing server, shared with another application. The domain name and its HTTPS certificate work |
 | Prepare the server | In progress | Docker, certificate and reverse proxy are ready. Left: waiting system updates and a restart, and SSH without passwords |
 | First deployment, over HTTPS | Done | Behind the reverse proxy already there, so without the `caddy` container. The Keycloak accounts of the development PC were copied, once. No backup yet: test data only |
-| Installation script for other people's servers | Written, not used on a real server | `deploy/deploy.ps1`. Downloading images needs a first release on Docker Hub; until then, `-Build` |
+| Installation script for other people's servers | Written, not used on a real server | `deploy/deploy.ps1`, which also sends the APK. Downloading images needs a first release on Docker Hub; until then, `-Build` |
 | Trial A: Android share screen | In progress | Under 2 seconds on an emulator. To be confirmed on a real phone |
 | Trial B: sign-in from a real phone | In progress | Sign-in works on an emulator with the deployed server. Left: a real phone, over several days |
 
@@ -65,7 +65,7 @@ The plan says what each lot must deliver. This file says what is really done. "D
 
 ### Trial A: where it stands
 
-A minimal application is in `android/`. It receives a link or an image from the share menu, keeps it on the phone and closes at once; a short message confirms the save over the previous application. Its list shows how long each save took. It installs beside the future real application, under the id `com.savefordidine.app.trial`, and sends nothing to a server.
+A minimal application is in `application/android/`. It receives a link or an image from the share menu, keeps it on the phone and closes at once; a short message confirms the save over the previous application. Its list shows how long each save took. It installs beside the future real application, under the id `com.savefordidine.app.trial`, and sends nothing to a server.
 
 Measured on the Android 17 emulator on 2026-12-20, with a 5 MB image, 8 saves of each kind:
 
@@ -80,7 +80,7 @@ These are the times until the user is back in the previous application. The cont
 
 **To finish it, on Didine's phone if possible:**
 
-1. Install `android/app/build/outputs/apk/trial/app-trial.apk`.
+1. Install `application/android/app/build/outputs/apk/trial/app-trial.apk`.
 2. Share a link from the browser and a photo from the gallery, five times each. Do it once more after restarting the phone.
 3. With the phone connected to the PC, run `adb logcat -d -s Share` and read the "closed in" times. The trial succeeds if they are under 1,500 ms: the previous application is back about half a second after the time shown.
 
@@ -146,7 +146,7 @@ Since lot 4, signing in always asks for the password, even if the browser rememb
 | Saving links, images, several images, text containing a link | Done | HEIC photos become JPEG |
 | Saving offline, sending later, once only | Done | Also what is shared before the first sign-in |
 | Simple list, opening an item | Done | Shows what is waiting or refused |
-| Signed APK in the repository | To do | Needs José's signing key. The build is ready: [android/README.md](../android/README.md) |
+| Signed APK in the repository | To do | Needs José's signing key. The build is ready: [application/android/README.md](../application/android/README.md) |
 
 **Finished when**, on Didine's phone (checked on an emulator only, with the development server):
 
@@ -182,7 +182,7 @@ With 10,000 items on the emulator: received in 25 s, once; a search answers at o
 | Protection of the private network | Done | Every address of a name is checked, IPv4 and IPv6, including IPv4 hidden in IPv6. The connection goes to the address checked, and each redirect is checked again |
 | Download page, after signing in | Done | Version, what is new, the SHA-256 and the steps to install, in French and English |
 | Notice of a new version in the application | Done | Once each time the application starts; "Install" opens the download page |
-| Publishing a release | Done | `apk/publish.py` |
+| Publishing a release | Done | `build/build-apk.ps1`, which saves it in `deploy/apk` |
 
 **Finished when:**
 
@@ -251,7 +251,7 @@ From [section 10 of the specification](functional-specification.md#10-version-1-
 | 8 | Nothing without signing in, or from another account | Met | Server tests and end-to-end tests, the phone's, the website's and the assistant's tokens included |
 | 9 | Every screen and message in French and English | Met | A test compares the two languages of the website; Android lint refuses a missing translation |
 | 10 | The APK installs on Didine's phone, and a later one over it | **José and Didine** | Needs the APK signed with José's key |
-| 11 | The APK in the repository, and no secret | **Half met** | No secret in the history or the tracked files. The signed APK is still to be published, by José with `apk/publish.py` |
+| 11 | The APK in the repository, and no secret | **Half met** | No secret in the history or the tracked files. The signed APK is still to be published, by José with `build/build-apk.ps1` |
 | 12 | Design review done, major findings fixed | Met | [Design review](design-review.md) |
 | 13 | An AI assistant connects with OAuth and finds only its person's items | Met in tests | The official MCP client against the real Keycloak. Connecting Claude needs the deployed server |
 
@@ -305,3 +305,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-21 | Lots 2 to 8 deployed on the server, databases backed up first. Website, sign-in and API checked from outside; the other application on the server still runs |
 | 2026-12-21 | Both pull requests merged into `main`, after all five GitHub checks passed on each. Their branches deleted |
 | 2026-12-21 | GitHub checks moved to the current versions of their actions, which run on Node.js 24: the deprecation warnings are gone |
+| 2026-12-21 | Folders reorganised: source code in `application/`, maintainer scripts in `build/` (images to Docker Hub, signed APK), server kit in `deploy/` with the APK in `deploy/apk`, sent by `deploy.ps1` and mounted in the `api` container instead of being copied into its image. On the PC: website tests, Android unit tests, stack rebuilt and the APK read through the mount. `deploy.ps1` and the build scripts not run against a real server or Docker Hub |

@@ -21,7 +21,7 @@ It gives no dates: they depend on José's availability. Each lot has a relative 
 | Android tools | Android Studio, the SDK and build tools 36.0.0 are installed. The signing key and its backup are to be confirmed |
 | Docker and Node.js | Installed on the development PC |
 | Server | Not provisioned yet; it will be a new one. The domain name is chosen; it will be recorded in the private deployment repository, not here |
-| Pictures | Available in `didine-pictures/` |
+| Pictures | Available in `application/didine-pictures/` |
 
 ## 2. Principles
 

@@ -1,6 +1,6 @@
 """Makes the sizes used by the website and the sign-in page. Run it again after changing a picture.
 
-pip install pillow && python didine-pictures/resize.py
+pip install pillow && python application/didine-pictures/resize.py
 """
 
 from pathlib import Path

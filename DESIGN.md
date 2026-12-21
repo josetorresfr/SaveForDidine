@@ -2,7 +2,7 @@
 
 One application, three themes. Each person chooses theirs on the "My account" page; it is kept on the server, so the website and the phone show the same one. Turquoise is the default, and the only one used by the sign-in page.
 
-This file applies to the website and to Android. The values live in [`web/src/index.css`](web/src/index.css) and [`Theme.kt`](android/app/src/main/java/com/savefordidine/app/ui/Theme.kt); a test on each side checks their contrast.
+This file applies to the website and to Android. The values live in [`web/src/index.css`](application/web/src/index.css) and [`Theme.kt`](application/android/app/src/main/java/com/savefordidine/app/ui/Theme.kt); a test on each side checks their contrast.
 
 ## Where it comes from
 
@@ -73,7 +73,7 @@ All three are under the SIL Open Font License and served by our own server: no r
 | `didine-portrait` | Sign-in pages |
 | `didine` | Empty library |
 
-`didine-pictures/resize.py` makes the sizes the website needs. The drawings are never recoloured or cropped, except in a circle on small screens.
+`application/didine-pictures/resize.py` makes the sizes the website needs. The drawings are never recoloured or cropped, except in a circle on small screens.
 
 ## Components
 

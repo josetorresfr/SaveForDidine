@@ -71,13 +71,16 @@ Why these choices:
 
 ```text
 SaveForDidine/
-├── android/            Android project
-├── server/             API, MCP, worker, database migrations
-├── web/                React website and nginx configuration
-├── keycloak/           realm, set-up script, sign-in theme
-├── apk/                published APK and version.json
-├── deploy/             compose.yaml, Caddyfile, .env.example, backup and restore scripts
-├── didine-pictures/    source illustrations
+├── application/        the source code
+│   ├── android/        Android project
+│   ├── server/         API, MCP, worker, database migrations
+│   ├── web/            React website and nginx configuration
+│   ├── keycloak/       realm, set-up script, sign-in theme
+│   ├── tests/          end-to-end checks, texts shared by the server and the phone
+│   └── didine-pictures/  source illustrations
+├── build/              maintainer's scripts: images to Docker Hub, signed APK to deploy/apk
+├── deploy/             deploy.ps1, compose.yaml, Caddyfile, .env.example, backup and restore scripts
+│   └── apk/            published APK and version.json
 ├── specifications/
 └── DESIGN.md           colors, typography, spacing, motion
 ```
@@ -274,7 +277,7 @@ sequenceDiagram
 
 Addresses are compared in a normalised form: lower-case host, no default port, and no known tracking parameters (`utm_*`, `fbclid`, `gclid`). The original address is what opens.
 
-- The phone and the server apply the same rules; `tests/shared/texts.json` holds examples that both must pass.
+- The phone and the server apply the same rules; `application/tests/shared/texts.json` holds examples that both must pass.
 - The phone checks its local copy, so it can usually report a duplicate at once, even offline.
 - The server has the final word through a unique index on user and normalised address. The phone then adopts the existing item.
 - If the existing item is in the Trash, it is restored and moved to the top.
@@ -395,10 +398,10 @@ The APK is built and signed on José's PC, so the signing key never leaves it. T
 1. Increase the version code and version name.
 2. Run the tests, then build the signed release.
 3. Check the signature with `apksigner` and compare the certificate with the previous release.
-4. Run `apk/publish.py`, which copies the result to `apk/savefordidine.apk` and writes `apk/version.json` (version, SHA-256, notes in French and English). It refuses a version that is not higher than the previous one.
+4. Run `build/publish_apk.py`, which copies the result to `deploy/apk/savefordidine.apk` and writes `deploy/apk/version.json` (version, SHA-256, notes in French and English). It refuses a version that is not higher than the previous one.
 5. Commit, push, and redeploy the server.
 
-The Docker build copies `apk/`, so the website and the repository always offer the same file. The server offers it only if its SHA-256 matches `version.json`. The application compares its version with `GET /app/version` once each time it starts and, if a newer one exists, shows a notice whose button opens the website's download page.
+`build/build-apk.ps1` runs steps 2 to 4. The APK is not in an image: `deploy.ps1` sends `deploy/apk` to the server and Compose mounts it, read-only, in the `api` container, so the website and the repository always offer the same file. The server offers it only if its SHA-256 matches `version.json`. The application compares its version with `GET /app/version` once each time it starts and, if a newer one exists, shows a notice whose button opens the website's download page.
 
 Git keeps every APK ever committed. Only real releases are committed, and the file must stay well under GitHub's limit of 100 MB per file.
 
@@ -439,10 +442,10 @@ The settings of the real server (route, firewall, operating notes) are kept in J
 Requirements: Ubuntu with Docker and Compose, a domain name pointing to the server, ports 80 and 443 open, and SSH keys set up between the Windows PC and the server.
 
 1. Clone the repository on the PC.
-2. Run `deploy/deploy.ps1` with the domain name. Over SSH, it sends the Compose files, creates `.env` with random secrets on the server, downloads the images and starts them. `-Build` builds the images on the server instead.
+2. Run `deploy/deploy.ps1` with the domain name. Over SSH, it sends the Compose files, the APK and the Keycloak settings, creates `.env` with random secrets on the server, downloads the images and starts them. `-Build` builds the images on the server instead.
 3. Open the Keycloak console through an SSH tunnel and create the accounts.
 
-The `web` and `api` images are published on Docker Hub by `deploy/release.ps1`, run by José. `compose.yaml` names their exact version.
+The `web` and `api` images are published on Docker Hub by `build/build-server.ps1`, run by José. `compose.yaml` names their exact version.
 
 Database migrations run at start-up, after an automatic copy of the database.
 

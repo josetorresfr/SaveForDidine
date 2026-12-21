@@ -1,7 +1,7 @@
 """The Android application, offered to signed-in people only (APK-1).
 
-A release puts `savefordidine.apk` and `version.json` in the apk folder of the repository, which the
-Docker build copies. Without a release, the routes answer that there is none.
+A release puts `savefordidine.apk` and `version.json` in deploy/apk (build/build-apk.ps1), which
+compose.yaml mounts on /app/apk. Without a release, the routes answer that there is none.
 """
 
 import hashlib
