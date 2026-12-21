@@ -10,7 +10,8 @@ FROM python:3.14.9-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 COPY --from=deps /app/.venv ./.venv
-COPY application/server/alembic.ini ./
+# pyproject.toml: the version and the list of libraries, for the website's About window
+COPY application/server/alembic.ini application/server/pyproject.toml ./
 COPY application/server/migrations ./migrations
 COPY application/server/savefordidine ./savefordidine
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app && install -d -o app /data

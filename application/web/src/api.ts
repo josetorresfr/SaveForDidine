@@ -50,6 +50,21 @@ export interface Version {
 
 export const getVersion = () => request<Version>("/app/version");
 
+export interface Part {
+  name: string;
+  version: string;
+}
+
+/** What the server really runs, for the About window. */
+export interface About {
+  version: string;
+  android: string | null;
+  components: Part[];
+  libraries: Part[];
+}
+
+export const getAbout = () => request<About>("/about");
+
 export interface Names {
   first_name: string;
   last_name: string;

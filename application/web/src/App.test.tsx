@@ -120,3 +120,34 @@ test("the saved look is applied, and new choices are saved one by one", async ()
   await waitFor(() => expect(sent).toEqual([["/me", { theme: "album" }], ["/me", { language: "en" }]]));
   expect(screen.getByLabelText<HTMLInputElement>(/Photo album/).checked).toBe(true);
 });
+
+test("the About window shows the versions, the credits and Didine's picture", async () => {
+  // jsdom has no modal dialogs: just open it
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  window.history.pushState({}, "", "/account");
+  const about = {
+    version: "0.1.0",
+    android: "0.4",
+    components: [{ name: "Keycloak", version: "26.8.3" }],
+    libraries: [{ name: "fastapi", version: "0.168.2" }],
+  };
+  show(async (url) => {
+    const path = String(url).replace("/webapi/v1", "");
+    if (path === "/about") return answer(200, about);
+    return answer(200, path === "/me" ? { name: "Didine", language: "fr", theme: "garden" } : account);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "À propos" }));
+  const dialog = await screen.findByRole("dialog", { name: "À propos de SaveForDidine" });
+  expect(dialog.textContent).toContain("Version 0.1.0");
+  expect(dialog.textContent).toContain("Réalisé par José Torres");
+  await screen.findByText("fastapi");
+  expect(dialog.textContent).toContain("26.8.3");
+  expect(dialog.textContent).toContain("Application Android0.4");
+  expect(screen.getByText("react").nextSibling?.textContent).toBe(__WEB_LIBRARIES__.find((x) => x.name === "react")?.version);
+  expect(screen.getByAltText(fr.gardenAlt).getAttribute("src")).toContain("didine");
+});

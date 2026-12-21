@@ -353,6 +353,7 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | `PUT /groups/order` | Reorder groups |
 | `GET /changes` | Synchronisation, 500 changes at a time |
 | `GET /app/version`, `GET /app/apk` | Current version and APK download, after signing in |
+| `GET /about` | For the website's About window, after signing in: the server's version (`pyproject.toml`), its libraries as installed, the Android version offered, and the versions of Python, PostgreSQL (asked to the database), Keycloak and oauth2-proxy (their images in `compose.yaml`) |
 
 Signing in, signing out and passwords are handled by Keycloak and oauth2-proxy, so they are not in this list.
 

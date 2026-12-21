@@ -139,5 +139,16 @@
   "download_step3": "Si Android indique que l'installation depuis cette source n'est pas autorisée, touchez « Paramètres », activez « Autoriser cette source », puis revenez en arrière.",
   "download_step4": "Touchez « Installer ». Si Android signale une application inconnue, choisissez « Plus de détails », puis « Installer quand même » : l'application vient de ce serveur, pas du Play Store.",
   "download_step5": "Ouvrez SaveForDidine, saisissez l'adresse du serveur <server>{{server}}</server>, puis connectez-vous avec les mêmes nom et mot de passe qu'ici.",
-  "download_update": "Pour mettre l'application à jour, faites de même : « Mettre à jour » remplace la version installée, et garde votre bibliothèque et ce qui attend encore d'être envoyé. L'application vous prévient quand une nouvelle version est là."
+  "download_update": "Pour mettre l'application à jour, faites de même : « Mettre à jour » remplace la version installée, et garde votre bibliothèque et ce qui attend encore d'être envoyé. L'application vous prévient quand une nouvelle version est là.",
+  "about": "À propos",
+  "about_title": "À propos de SaveForDidine",
+  "about_version": "Version {{version}}",
+  "about_credits": "Réalisé par {{name}}",
+  "about_components": "Composants",
+  "about_website": "Site web",
+  "about_server": "Serveur",
+  "about_android": "Application Android",
+  "about_noAndroid": "pas encore publiée",
+  "about_webLibraries": "Bibliothèques du site web",
+  "about_serverLibraries": "Bibliothèques du serveur"
 }

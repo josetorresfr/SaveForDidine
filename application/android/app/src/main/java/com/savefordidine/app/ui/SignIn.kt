@@ -8,11 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -55,12 +53,13 @@ fun SignInScreen(account: AccountViewModel, server: String, ended: Boolean, wait
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
+        // The whole portrait, never cropped; short enough to leave the form in sight
         Image(
             painterResource(R.drawable.portrait),
             null,
-            Modifier.size(128.dp).clip(CircleShape),
-            Alignment.TopCenter,
-            ContentScale.Crop,
+            Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            Alignment.Center,
+            ContentScale.Fit,
         )
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         if (ended) Text(stringResource(R.string.session_ended))

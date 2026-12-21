@@ -139,5 +139,16 @@
   "download_step3": "If Android says that installing from this source is not allowed, tap “Settings”, turn on “Allow from this source”, then go back.",
   "download_step4": "Tap “Install”. If Android warns about an unknown application, choose “More details”, then “Install anyway”: the application comes from this server, not from the Play Store.",
   "download_step5": "Open SaveForDidine, enter the server address <server>{{server}}</server>, then sign in with the same name and password as here.",
-  "download_update": "To update the application, do the same: “Update” replaces the installed version, and keeps your library and what is still waiting to be sent. The application tells you when a new version is here."
+  "download_update": "To update the application, do the same: “Update” replaces the installed version, and keeps your library and what is still waiting to be sent. The application tells you when a new version is here.",
+  "about": "About",
+  "about_title": "About SaveForDidine",
+  "about_version": "Version {{version}}",
+  "about_credits": "Made by {{name}}",
+  "about_components": "Components",
+  "about_website": "Website",
+  "about_server": "Server",
+  "about_android": "Android application",
+  "about_noAndroid": "not published yet",
+  "about_webLibraries": "Libraries of the website",
+  "about_serverLibraries": "Libraries of the server"
 }

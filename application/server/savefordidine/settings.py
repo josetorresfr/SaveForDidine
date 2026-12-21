@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     mcp_enabled: bool = False
     #: the released application and its version.json
     apk_dir: Path = Path("/app/apk")
+    #: images of the components, from compose.yaml, for the About window
+    keycloak_image: str = ""
+    oauth2_proxy_image: str = ""
 
 
 @lru_cache

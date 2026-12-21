@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleUserRound, LogOut, Plus, Search } from "lucide-react";
+import { CircleUserRound, Info, LogOut, Plus, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router";
+import { AboutDialog } from "./About";
 import { AccountPage } from "./Account";
 import { DownloadPage } from "./Download";
 import { getMe } from "./api";
@@ -73,6 +74,7 @@ function SearchBox() {
 
 function Header({ name, onAdd }: { name: string | null; onAdd: () => void }) {
   const { t } = useTranslation();
+  const [about, setAbout] = useState(false);
   return (
     <header className="sticky top-0 z-10 border-b border-bar-line bg-bar text-bar-ink">
       <a href="#content" className={`sr-only focus:not-sr-only ${link}`}>
@@ -93,11 +95,16 @@ function Header({ name, onAdd }: { name: string | null; onAdd: () => void }) {
           <span className="max-lg:sr-only">{t("account")}</span>
           {name && <span className="max-w-40 truncate font-normal max-md:sr-only">{name}</span>}
         </Link>
+        <button type="button" className={quiet} title={t("about")} onClick={() => setAbout(true)}>
+          <Info aria-hidden size={22} />
+          <span className="sr-only">{t("about")}</span>
+        </button>
         <a href="/oauth2/sign_out?rd=/" className={`max-md:hidden ${quiet}`} title={t("signOut")}>
           <LogOut aria-hidden size={22} />
           <span className="max-lg:sr-only">{t("signOut")}</span>
         </a>
       </div>
+      {about && <AboutDialog onClose={() => setAbout(false)} />}
     </header>
   );
 }

@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 from sqlalchemy import text
 
-from . import apk, mcp_search
+from . import about, apk, mcp_search
 from .accounts import Accounts, get_accounts
 from .db import User
 from .deps import Claims, CurrentUser, Db
@@ -151,6 +151,7 @@ def create_app() -> FastAPI:
     app.include_router(router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
     app.include_router(apk.router, prefix="/api/v1")
+    app.include_router(about.router, prefix="/api/v1")
     if search is not None:  # while off, /mcp is "not found" like any unknown address
         app.mount("/", mcp_search.http_app(search, settings))
         log.info("search by AI assistants is on")
