@@ -260,18 +260,19 @@ From [section 10 of the specification](functional-specification.md#10-version-1-
 
 ## Last checks
 
-Run on 2026-12-20, on the development PC unless stated otherwise. The Android checks ran again after the lot 8 fix: 35 passed, no lint error.
+Run on 2026-12-20, on the development PC, unless stated otherwise; the GitHub checks on `main` and the deployed server were checked again on 2026-12-21. The Android checks ran again after the lot 8 fix: 35 passed, no lint error.
 
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
-| **All five GitHub checks**, on `main` with the current GitHub actions | Passed, with no warning left |
+| **All five GitHub checks**, on `main` | Passed on every push since the merges (5 runs), the last two with the current GitHub actions and no warning left |
 | Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
 | Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on; run again after the lot 8 fixes |
-| End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`) |
+| End-to-end checks on the deployed server, from outside | 31 passed, 1 skipped (needs a short `COOKIE_REFRESH`), with lot 1 |
+| Deployed server after lots 2 to 8, from outside | Website, sign-in, API and download page answer; the library needs signing in; the Keycloak console stays closed; the search by AI assistants is off. The end-to-end checks were not run there again |
 | Android unit tests and lint | 35 passed, no lint error |
 | Android on an emulator, with the development server | Lot 4: sign-in, link, duplicate, one and several images, HEIC, airplane mode with a restart, opening, signing out. Lot 5: changes in both directions, groups, search, selection, Trash, editing offline, three themes, two languages, image viewer, sending and saving an image. Optimised build included. Lot 6: link preview and new-version notice |
 | Phone sign-in on the emulator, with the deployed server | Works (José, by hand) |
