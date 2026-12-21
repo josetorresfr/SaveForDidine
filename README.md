@@ -64,9 +64,8 @@ Caddy) come from their own publishers.
 A PowerShell script, run on your Windows PC, does the whole installation on the server over SSH. It never asks for a
 password and never needs you to type a command on the server, apart from installing Docker once.
 
-> **Before the first release:** until the maintainer has published the version named in
-> [`deploy/compose.yaml`](deploy/compose.yaml), the download fails. Add `-Build` to the command of step 5: the server
-> then builds both images itself from the source code, which takes a few minutes and about 4 GB of memory.
+> To build both images on the server from the source code instead, add `-Build` to the command of step 5. It takes a
+> few minutes and about 4 GB of memory.
 
 ### 1. What you need
 

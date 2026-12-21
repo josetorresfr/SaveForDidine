@@ -95,8 +95,6 @@ cd deploy
 | `-ExistingProxy` | The server already has a reverse proxy. Send the domain name to `127.0.0.1:8095`, passing `Host` and `X-Forwarded-Proto` |
 | `-Build` | Build the images on the server instead of downloading them |
 
-**No image is published yet: use `-Build` until the first release.**
-
 The files go to `~/savefordidine` on the server: this folder, with the APK of `apk/`, and `application/keycloak`. Its secrets are created there by the first installation, and stay there.
 Without `-ExistingProxy`, Caddy obtains the HTTPS certificate. The same command updates the server: it first copies the
 databases to `~/savefordidine/backups`. These copies hold personal data and are never deleted automatically.
