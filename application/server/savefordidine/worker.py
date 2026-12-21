@@ -94,7 +94,7 @@ def make_previews(fetcher: previews.Fetcher | None = None) -> int:
             found = previews.fetch(fetcher, address, picture)
             if found.picture:
                 try:
-                    images.read(found.picture, small)
+                    (images.icon if found.icon else images.read)(found.picture, small)
                 except ApiError:
                     found.picture = None
         except previews.Refused as e:

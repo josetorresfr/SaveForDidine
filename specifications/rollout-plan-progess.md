@@ -178,7 +178,7 @@ With 10,000 items on the emulator: received in 25 s, once; a search answers at o
 
 | Work | State | Notes |
 |---|---|---|
-| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs. YouTube videos are read from YouTube's oEmbed service and image server, not from their page, which YouTube often replaces for a server with an "are you a bot" page |
+| Worker: title and preview image of links | Done | Three attempts. The worker has its own network to the internet, and the addresses fetched stay out of the logs. YouTube videos are read from YouTube's oEmbed service and image server, not from their page, which YouTube often replaces for a server with an "are you a bot" page. A page without a picture for sharing gets the site's own icon, drawn sharp in the middle of the thumbnail |
 | Protection of the private network | Done | Every address of a name is checked, IPv4 and IPv6, including IPv4 hidden in IPv6. The connection goes to the address checked, and each redirect is checked again |
 | Download page, after signing in | Done | Version, what is new, the SHA-256 and the steps to install, in French and English |
 | Notice of a new version in the application | Done | Once each time the application starts; "Install" opens the download page |
@@ -267,7 +267,7 @@ Run on 2026-12-20, on the development PC, unless stated otherwise; the GitHub ch
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
 | **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
 | **All five GitHub checks**, on `main` | Passed on every push since the merges, checked up to 2026-12-21. No warning since the move to the current GitHub actions |
-| Server tests, style and format | 146 passed, on 2026-12-21 after the YouTube fix |
+| Server tests, style and format | 158 passed, on 2026-12-21 after the site icon fallback |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
 | Website in a real browser (three sizes, three themes, accessibility included) and end-to-end checks on the running stack | 33 passed, 15 skipped, with the search by AI assistants on; run again after the lot 8 fixes |
@@ -308,3 +308,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-21 | GitHub checks moved to the current versions of their actions, which run on Node.js 24: the deprecation warnings are gone |
 | 2026-12-21 | Folders reorganised: source code in `application/`, maintainer scripts in `build/` (images to Docker Hub, signed APK), server kit in `deploy/` with the APK in `deploy/apk`, sent by `deploy.ps1` and mounted in the `api` container instead of being copied into its image. On the PC: website tests, Android unit tests, stack rebuilt and the APK read through the mount. `deploy.ps1` and the build scripts not run against a real server or Docker Hub |
 | 2026-12-21 | Fix: a YouTube link saved on the server got the title " - YouTube" and no picture, because YouTube answered with its "are you a bot" page. YouTube videos now use its oEmbed service and image server. Deployed; the link already saved was read again |
+| 2026-12-21 | A link whose page has no picture for sharing (microsoft.com) gets the site's icon: the largest one the page names, then `/apple-touch-icon.png` and `/favicon.ico`, three tries at most. Tried on microsoft.com from the deployed worker before deploying |

@@ -5,6 +5,7 @@ only http and https on ports 80 and 443, every address of the name checked, the 
 address that was checked, each redirect checked again, and small limits on time and size.
 """
 
+import io
 import ipaddress
 import json
 import logging
@@ -19,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import httpx
+from PIL import Image
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +48,12 @@ VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 OEMBED = "https://www.youtube.com/oembed?format=json&url="
 VIDEO_PICTURE = "https://i.ytimg.com/vi/{id}/hqdefault.jpg"
 MAX_OEMBED = 64 * 1024
+#: Without a picture for sharing, the site's own icon: the largest one it names, then the usual addresses
+MAX_ICON = 1024 * 1024
+ICONS_TRIED = 3
+ICON_TYPES = ["PNG", "ICO", "WEBP", "JPEG", "GIF"]
+#: an apple-touch-icon is 180 pixels when it does not say; another icon, of unknown size, comes last
+TOUCH_ICON = 180
 
 Address = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -160,6 +168,8 @@ class _Page(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.meta: dict[str, str] = {}
+        #: (size, address) of each icon
+        self.icons: list[tuple[int, str]] = []
         self.title = ""
         self._in_title = False
 
@@ -171,6 +181,21 @@ class _Page(HTMLParser):
             name = (values.get("property") or values.get("name") or "").lower()
             if name in TITLES + PICTURES:
                 self.meta.setdefault(name, values.get("content", "").strip())
+        elif tag == "link":
+            self._icon(values)
+
+    def _icon(self, values: dict[str, str]) -> None:
+        rel = values.get("rel", "").lower().split()
+        href = values.get("href", "").strip()
+        touch = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
+        if not href or not (touch or "icon" in rel):
+            return
+        # Pillow does not draw SVG
+        if "svg" in values.get("type", "").lower() or urlsplit(href).path.lower().endswith(".svg"):
+            return
+        sizes = re.findall(r"(\d+)x\d+", values.get("sizes", "").lower())
+        size = max((int(n) for n in sizes), default=TOUCH_ICON if touch else 0)
+        self.icons.append((size, href))
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
@@ -185,6 +210,8 @@ class _Page(HTMLParser):
 class Preview:
     title: str | None
     picture: Path | None
+    #: the picture is the site's icon, to be drawn small in the middle of the thumbnail
+    icon: bool = False
 
 
 def _clean(text: str | None) -> str | None:
@@ -251,4 +278,35 @@ def fetch(fetcher: Fetcher, url: str, picture_to: Path) -> Preview:
     title = _clean(next((page.meta[k] for k in TITLES if page.meta.get(k)), page.title))
     image = next((page.meta[k] for k in PICTURES if page.meta.get(k)), None)
     picture = _picture(fetcher, urljoin(final, image), picture_to, deadline + TIME_LIMIT) if image else None
+    if picture is None:
+        picture = _icon(fetcher, page, final, picture_to, deadline + TIME_LIMIT)
+        return Preview(title, picture, icon=picture is not None)
     return Preview(title, picture)
+
+
+def _readable(data: bytes) -> bool:
+    try:
+        with Image.open(io.BytesIO(data), formats=ICON_TYPES) as image:
+            image.verify()
+        return True
+    except Exception:  # a damaged file can fail in many ways
+        return False
+
+
+def _icon(fetcher: Fetcher, page: _Page, final: str, picture_to: Path, deadline: float) -> Path | None:
+    named = [urljoin(final, href) for _, href in sorted(page.icons, key=lambda icon: -icon[0])]
+    usual = [urljoin(final, "/apple-touch-icon.png"), urljoin(final, "/favicon.ico")]
+    tried = 0
+    for url in dict.fromkeys(named + usual):  # in order, each address once
+        if tried == ICONS_TRIED or time.monotonic() > deadline:
+            break
+        tried += 1
+        try:
+            data, _, _ = fetcher.read(url, "image/*", MAX_ICON, deadline)
+        except (Refused, httpx.HTTPError) as e:
+            log.info("icon not read: %s", type(e).__name__)
+            continue
+        if _readable(data):
+            picture_to.write_bytes(data)
+            return picture_to
+    return None

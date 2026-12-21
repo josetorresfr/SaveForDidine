@@ -1,5 +1,6 @@
 """Link previews: never a save blocked, never a request to the server's own network."""
 
+import io
 import ipaddress
 import threading
 from datetime import timedelta
@@ -7,11 +8,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
+from PIL import Image
 from sqlalchemy import update
 from test_library import Person, picture
 
 from savefordidine import images, previews, worker
 from savefordidine.db import ItemUrl, session_factory
+from savefordidine.errors import ApiError
 from savefordidine.previews import Fetcher, Refused, is_public
 
 
@@ -230,6 +233,121 @@ def test_youtube_down_is_tried_again_later(youtube, tmp_path):
         previews.fetch(youtube, "https://youtu.be/aBcDeFgHiJk", tmp_path / "p")
 
 
+def icon(kind="PNG", size=(32, 32), colour=(0, 120, 212, 255)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGBA", size, colour).save(out, kind)
+    return out.getvalue()
+
+
+def test_without_a_picture_the_largest_icon_named(site, tmp_path):
+    fetcher, base = site
+    page = b"""<title>Microsoft</title>
+    <link rel="icon" href="/favicon.ico?v2" type="image/x-icon">
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <link rel="icon" sizes="192x192" href="/i192.png">
+    <link rel="apple-touch-icon" href="/touch.png">"""
+    Site.pages = {
+        "/": (200, {"Content-Type": "text/html"}, page),
+        "/i192.png": (200, {"Content-Type": "image/png"}, icon(size=(192, 192))),
+    }
+    found = previews.fetch(fetcher, f"{base}/", tmp_path / "p")
+    assert found.icon and found.picture and found.picture.read_bytes() == icon(size=(192, 192))
+    assert [a.split(" ")[1] for a in Site.asked] == ["/", "/i192.png"]
+
+
+def test_without_any_icon_named_the_usual_addresses(site, tmp_path):
+    fetcher, base = site
+    Site.pages = {
+        "/": (200, {"Content-Type": "text/html"}, b"<title>Site</title>"),
+        "/apple-touch-icon.png": (200, {"Content-Type": "text/html"}, b"<html>not found</html>"),
+        "/favicon.ico": (200, {"Content-Type": "image/x-icon"}, icon("ICO", (48, 48))),
+    }
+    found = previews.fetch(fetcher, f"{base}/", tmp_path / "p")
+    assert found.icon and found.picture is not None
+    assert [a.split(" ")[1] for a in Site.asked] == ["/", "/apple-touch-icon.png", "/favicon.ico"]
+
+
+def test_a_sharing_picture_wins_over_the_icon(site, tmp_path):
+    fetcher, base = site
+    page = b'<meta property="og:image" content="/big.png"><link rel="apple-touch-icon" href="/touch.png">'
+    Site.pages = {
+        "/": (200, {"Content-Type": "text/html"}, page),
+        "/big.png": (200, {"Content-Type": "image/png"}, picture()),
+    }
+    found = previews.fetch(fetcher, f"{base}/", tmp_path / "p")
+    assert not found.icon and found.picture is not None
+
+
+def test_at_most_three_icons_are_tried(site, tmp_path):
+    fetcher, base = site
+    links = b"".join(b'<link rel="icon" sizes="%dx%d" href="/%d.png">' % (n, n, n) for n in range(10, 15))
+    Site.pages = {"/": (200, {"Content-Type": "text/html"}, links)}
+    found = previews.fetch(fetcher, f"{base}/", tmp_path / "p")
+    assert found.picture is None
+    assert len(Site.asked) == 1 + previews.ICONS_TRIED
+
+
+@pytest.mark.parametrize("size", [(16, 16), (32, 32), (48, 48), (512, 512)])
+def test_an_icon_is_drawn_in_the_middle_of_a_card_of_its_colour(tmp_path, size):
+    source, small = tmp_path / "icon", tmp_path / "small.webp"
+    source.write_bytes(icon(size=size))
+    images.icon(source, small)
+    with Image.open(small) as card:
+        assert card.size == images.CARD
+        rgb = card.convert("RGB")
+        # the edge of a square icon is its own colour, all around
+        assert all(abs(a - b) < 8 for a, b in zip(rgb.getpixel((0, 0)), (0, 120, 212), strict=True))
+    transparent = tmp_path / "t"
+    transparent.write_bytes(icon(size=size, colour=(0, 0, 0, 0)))
+    images.icon(transparent, small)
+    with Image.open(small) as card:
+        assert card.convert("RGB").getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_a_logo_of_several_colours_goes_on_white(tmp_path):
+    """Microsoft's: four squares of four colours, one in each corner."""
+    logo = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    for colour, box in (
+        ((242, 80, 34, 255), (0, 0, 15, 15)),
+        ((127, 186, 0, 255), (17, 0, 32, 15)),
+        ((0, 164, 239, 255), (0, 17, 15, 32)),
+        ((255, 185, 0, 255), (17, 17, 32, 32)),
+    ):
+        logo.paste(colour, box)
+    out = io.BytesIO()
+    logo.save(out, "PNG")
+    source, small = tmp_path / "icon", tmp_path / "small.webp"
+    source.write_bytes(out.getvalue())
+    images.icon(source, small)
+    with Image.open(small) as card:
+        assert min(card.convert("RGB").getpixel((5, 5))) > 240
+
+
+def test_an_icon_grows_by_whole_steps(tmp_path):
+    source, small = tmp_path / "icon", tmp_path / "small.webp"
+    square = Image.new("RGBA", (32, 32), (255, 255, 255, 0))
+    square.paste((200, 0, 0, 255), (16, 0, 32, 32))  # right half red; the corner stays transparent
+    out = io.BytesIO()
+    square.save(out, "PNG")
+    source.write_bytes(out.getvalue())
+    images.icon(source, small)
+    with Image.open(small) as card:
+        rgb = card.convert("RGB")
+        left, top = (640 - 128) // 2, (400 - 128) // 2
+        white = lambda x: min(rgb.getpixel((x, top + 10))) > 240  # noqa: E731
+        # pixels kept square: the colours change within a few pixels, where a blurred icon fades over 4
+        assert white(left - 5) and white(left + 10) and white(left + 61)
+        assert rgb.getpixel((left + 66, top + 10))[1] < 30
+        assert rgb.getpixel((left - 5, top + 10)) == (255, 255, 255)
+
+
+def test_an_icon_too_small_is_refused(tmp_path):
+    source = tmp_path / "icon"
+    source.write_bytes(icon(size=(8, 8)))
+    with pytest.raises(ApiError):
+        images.icon(source, tmp_path / "small.webp")
+
+
 # --- The worker
 
 
@@ -238,6 +356,7 @@ class FakeFetcher:
 
     def __init__(self, title=None, image: bytes | None = None, error: Exception | None = None):
         self.title, self.image, self.error, self.asked = title, image, error, []
+        self.icon = False
 
     def __call__(self, fetcher, url, picture_to):
         self.asked.append(url)
@@ -245,7 +364,7 @@ class FakeFetcher:
             raise self.error
         if self.image:
             picture_to.write_bytes(self.image)
-        return previews.Preview(self.title, picture_to if self.image else None)
+        return previews.Preview(self.title, picture_to if self.image else None, icon=self.icon)
 
 
 @pytest.fixture
@@ -320,3 +439,13 @@ def test_a_picture_that_is_not_an_image(didine: Person, fake):
     item = didine.link("https://example.org/a")["item"]
     worker.make_previews()
     assert didine.call("GET", f"/items/{item['id']}")["thumbnail"] is False
+
+
+def test_a_page_without_picture_gets_its_icon(didine: Person, fake):
+    found = fake(title="Microsoft", image=icon(size=(32, 32)))
+    found.icon = True
+    item = didine.link("https://www.microsoft.com")["item"]
+    worker.make_previews()
+    assert didine.call("GET", f"/items/{item['id']}")["thumbnail"] is True
+    with Image.open(images.thumbnail(item["id"])) as card:
+        assert card.size == images.CARD
