@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 | Follows | [Rollout plan](rollout-plan.md) |
 | Updated | Each time work from the plan is done, in the same pull request |
 
@@ -20,9 +20,9 @@ The plan says what each lot must deliver. This file says what is really done. "D
 | 5. Full Android application | Built | 2026-12-20 | Smoothness with 10,000 items, on a real phone |
 | 6. Previews and updates | Built | 2026-12-20 | The first signed release, and Didine installing an update herself |
 | 7. MCP and OAuth | Built | 2026-12-20 | Connecting a real assistant to the deployed server |
-| 8. Acceptance | Built | 2026-12-20 | The points only José and Didine can check: real phone, signed APK, deployed server |
+| 8. Acceptance | Built | 2026-12-20 | The points only José and Didine can check: real phone, signed APK, an assistant on the server |
 
-**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone and the first signed APK. Lots 2 to 8 are deployed on the server since 2026-12-21, with the search by AI assistants off. The pull request for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) is still open; lots 2 to 8 are on the branch `lots-2-to-8`.
+**Next:** the acceptance points left to José and Didine, listed under lot 8: a real phone and the first signed APK. Lots 2 to 8 are deployed on the server since 2026-12-21, with the search by AI assistants off. All lots are in `main`: the pull requests for [lots 0 and 1](https://github.com/josetorresfr/SaveForDidine/pull/1) and [lots 2 to 8](https://github.com/josetorresfr/SaveForDidine/pull/2) were merged on 2026-12-21.
 
 ## Lot 0: decisions and tools
 
@@ -265,6 +265,7 @@ Run on 2026-12-20, on the development PC unless stated otherwise. The Android ch
 | Check | Result |
 |---|---|
 | **All five GitHub checks**, first run | Passed, including the 32 end-to-end checks with none skipped |
+| **All five GitHub checks**, on the pull request for lots 2 to 8 | Passed |
 | Server tests, style and format | 133 passed |
 | Website tests, style and types | 12 passed |
 | Clean Ubuntu 24.04 in a container: installation, backup, restore | Passed, after the two fixes of lot 8 |
@@ -300,3 +301,4 @@ The 15 checks skipped on the PC need other settings: 14 check that the administr
 | 2026-12-20 | Lot 7: search by an AI assistant through MCP, off by default |
 | 2026-12-20 | Lot 8: design review, installation and restore on a clean Ubuntu, the 13 acceptance points. Two installation gaps found and fixed |
 | 2026-12-21 | Lots 2 to 8 deployed on the server, databases backed up first. Website, sign-in and API checked from outside; the other application on the server still runs |
+| 2026-12-21 | Both pull requests merged into `main`, after all five GitHub checks passed on each. Their branches deleted |
