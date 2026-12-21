@@ -71,7 +71,7 @@ function SearchBox() {
   );
 }
 
-function Header({ onAdd }: { onAdd: () => void }) {
+function Header({ name, onAdd }: { name: string | null; onAdd: () => void }) {
   const { t } = useTranslation();
   return (
     <header className="sticky top-0 z-10 border-b border-bar-line bg-bar text-bar-ink">
@@ -91,6 +91,7 @@ function Header({ onAdd }: { onAdd: () => void }) {
         <Link to="/account" className={quiet} title={t("account")}>
           <CircleUserRound aria-hidden size={22} />
           <span className="max-lg:sr-only">{t("account")}</span>
+          {name && <span className="max-w-40 truncate font-normal max-md:sr-only">{name}</span>}
         </Link>
         <a href="/oauth2/sign_out?rd=/" className={`max-md:hidden ${quiet}`} title={t("signOut")}>
           <LogOut aria-hidden size={22} />
@@ -142,6 +143,7 @@ export function App() {
   return (
     <>
       <Header
+        name={me.data.name}
         onAdd={() => {
           if (pathname !== "/") void navigate("/");
           setAdding(true);
