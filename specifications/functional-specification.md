@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.13, draft |
-| Date | 2026-12-20 |
+| Version | 0.14, draft |
+| Date | 2026-12-22 |
 | Status | To be reviewed; open questions in section 11 |
 | Source | [`initial_prompt.md`](../initial_prompt.md) |
 
@@ -62,9 +62,9 @@ Priority: **Must** = needed for version 1; **Should** = wanted in version 1, can
 | ID | Requirement | Priority |
 |---|---|---|
 | SAVE-1 | SaveForDidine appears in the Android share menu for links and images. | Must |
-| SAVE-2 | Sharing saves the item without any mandatory field. It goes to the Inbox. | Must |
-| SAVE-3 | After sharing, the user returns at once to the application they came from. A short confirmation appears over it, without waiting for an answer. | Must |
-| SAVE-4 | The user can choose a group while saving. Left out so that saving stays immediate; items are sorted afterwards. | Later |
+| SAVE-2 | Sharing saves the item without any mandatory field. It goes to the group chosen while sharing (SAVE-4), or to the Inbox. | Must |
+| SAVE-3 | After sharing, and choosing a group when there is a choice (SAVE-4), the user returns at once to the application they came from. A short confirmation appears over it, without waiting for an answer. | Must |
+| SAVE-4 | When the library has groups, sharing shows a list: the Inbox (no group) first, then the groups in their order. One tap saves there. Without groups, saving is immediate. Going back saves nothing and says so. A link already saved moves to the group chosen; choosing the Inbox leaves it where it is. | Must |
 | SAVE-5 | Several images can be shared at once; each becomes one item. | Should |
 | SAVE-6 | Without a network, the item is kept on the phone and sent when the connection returns. | Must [A] |
 | SAVE-7 | When shared text contains a URL and other words, the URL is saved and the words are kept as a note. | Should |
@@ -151,7 +151,7 @@ Searching the library by AI chat will be specified later. Version 1 prepares the
 
 **Installing.** Didine signs in to the website from her phone, downloads the APK and follows the instructions to install it. She enters the server address, signs in, and SaveForDidine is in her share menu.
 
-**Saving a page.** Didine finds a recipe in her browser, taps Share, then SaveForDidine. She is back on her page at once, with a short message saying it is saved. The recipe is in her Inbox.
+**Saving a page.** Didine finds a recipe in her browser, taps Share, then SaveForDidine, then her "Cuisine" group. She is back on her page at once, with a short message saying it is saved. The recipe is in "Cuisine".
 
 **Sorting on the PC.** Didine opens the website, selects eight items in the Inbox, and moves them to a new group, "Garden". The group is on her phone when she next opens the application.
 
@@ -162,7 +162,7 @@ Searching the library by AI chat will be specified later. Version 1 prepares the
 | Screen | Android | Website | Content |
 |---|:---:|:---:|---|
 | Sign in | ✓ | ✓ | Identifier, password; server address on Android |
-| Save confirmation | ✓ | | Short message over the previous application; a card only for an error or a long save |
+| Save confirmation | ✓ | | Choice of group when there are groups; then a short message over the previous application; a card only for an error or a long save |
 | Library | ✓ | ✓ | Items, filters, search, multiple selection |
 | Groups | ✓ | ✓ | Groups with item counts, create, rename, delete, reorder |
 | Item detail | ✓ | ✓ | Preview, title, note, group, open, delete |

@@ -140,6 +140,7 @@ fun LibraryScreen(
     val names = remember(groups) { groups.associate { it.id to it.name } }
     var searching by rememberSaveable { mutableStateOf(filter.words.isNotEmpty()) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var moving by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val selecting = library.chosen.isNotEmpty()
     val snackbar = remember { SnackbarHostState() }
@@ -234,6 +235,7 @@ fun LibraryScreen(
                     selecting,
                     onOpen = { if (item.url != null) openLink(context, item.url) else onImage(item) },
                     onSelect = { library.select(item.id) },
+                    onMove = if (filter.trash) null else ({ moving = item.id }),
                     onEdit = if (filter.trash) null else ({ editing = item.id }),
                 )
             }
@@ -259,6 +261,21 @@ fun LibraryScreen(
                 onSave = { title, note, group -> library.edit(id, title, note, group) },
                 onDelete = { library.delete(listOf(id)) },
             )
+        }
+    }
+    moving?.let { id ->
+        val item = items?.find { it.id == id }
+        if (item == null) {
+            moving = null
+        } else {
+            MoveDialog(
+                1, groups, library.busy, current = item.groupId,
+                onMove = { group ->
+                    if (group?.id != item.groupId) library.move(listOf(id), group)
+                    moving = null
+                },
+                onNew = { name -> library.addGroup(name, listOf(id)) { moving = null } },
+            ) { moving = null }
         }
     }
     when (asking) {
@@ -517,6 +534,7 @@ private fun ItemCard(
     selecting: Boolean,
     onOpen: () -> Unit,
     onSelect: () -> Unit,
+    onMove: (() -> Unit)?,
     onEdit: (() -> Unit)?,
 ) {
     val look = LocalLook.current
@@ -567,6 +585,12 @@ private fun ItemCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            // Visible on every card: moving one item must not need the long press that selects
+            if (onMove != null && !selecting) {
+                IconButton(onMove) {
+                    Icon(painterResource(R.drawable.ic_move), stringResource(R.string.move_named, name), tint = look.muted)
+                }
             }
             if (onEdit != null && !selecting) {
                 IconButton(onEdit) {

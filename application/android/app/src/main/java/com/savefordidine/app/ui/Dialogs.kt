@@ -209,6 +209,8 @@ fun MoveDialog(
     busy: Boolean,
     onMove: (Group?) -> Unit,
     onNew: (String) -> Unit,
+    /** The group of the one item moved, null for the Inbox; "" when several are moved and none is marked. */
+    current: String? = "",
     onClose: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -219,7 +221,7 @@ fun MoveDialog(
         title = { Text(pluralStringResource(R.plurals.move_count, count, count)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Choices(groupChoices(groups, stringResource(R.string.inbox)), "") { id -> onMove(groups.find { it.id == id }) }
+                Choices(groupChoices(groups, stringResource(R.string.inbox)), current) { id -> onMove(groups.find { it.id == id }) }
                 HorizontalDivider(color = LocalLook.current.line)
                 OutlinedTextField(
                     name, { name = it.take(60) }, Modifier.fillMaxWidth(),

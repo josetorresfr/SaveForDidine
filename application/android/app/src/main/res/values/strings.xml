@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name" translatable="false">SaveForDidine</string>
     <string name="saving">Enregistrement…</string>
+    <string name="save_in_group">Enregistrer dans…</string>
+    <string name="no_group">Sans groupe</string>
+    <string name="share_cancelled">Rien n\'a été enregistré.</string>
     <string name="saved">C\'est enregistré !</string>
     <plurals name="saved_images">
         <item quantity="one">%d image enregistrée !</item>
@@ -76,6 +79,7 @@
     <string name="open">ouvrir</string>
     <string name="select">sélectionner</string>
     <string name="edit_named">Modifier : %1$s</string>
+    <string name="move_named">Déplacer : %1$s</string>
     <string name="error_group_exists">Un groupe porte déjà ce nom.</string>
     <string name="error_not_found">Cet élément n\'existe plus.</string>
     <string name="error_offline">Le serveur ne répond pas. Cette action a besoin du réseau.</string>

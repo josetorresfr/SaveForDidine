@@ -237,8 +237,14 @@ class Library(private val context: Context, val key: String) {
         }
         val restored = known.deletedAt != null
         val note = known.note ?: link.note
-        if (restored || note != known.note) {
-            change(known.copy(createdAt = if (restored) now else known.createdAt, deletedAt = null, note = note))
+        // A group chosen while sharing again is where the person wants it now; no choice keeps the one it had
+        val group = groupId ?: known.groupId
+        if (restored || note != known.note || group != known.groupId) {
+            change(
+                known.copy(
+                    createdAt = if (restored) now else known.createdAt, deletedAt = null, note = note, groupId = group,
+                ),
+            )
         }
         if (restored) Saved.RESTORED else Saved.KNOWN
     }

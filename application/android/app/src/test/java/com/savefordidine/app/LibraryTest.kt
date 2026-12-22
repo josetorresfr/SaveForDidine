@@ -92,6 +92,33 @@ class LibraryTest {
     }
 
     @Test
+    fun savedInTheGroupChosenWhileSharing() {
+        runBlocking { library.saveLink(SharedLink("https://example.org/a", null), "garden") }
+        val image = runBlocking {
+            val uri = Uri.parse("content://photos/1")
+            shadowOf(context.contentResolver).registerInputStream(uri, PNG.inputStream())
+            library.saveImage(uri, "garden")
+            all.single { it.type == "image" }.id
+        }
+        send()
+        assertEquals("garden", server.items.values.single { it.text("url") != null }.getString("group_id"))
+        assertEquals("an image gets its group just after", "garden", server.items.getValue(image).getString("group_id"))
+        assertTrue(all.all { it.waiting == Waiting.NO && it.groupId == "garden" })
+    }
+
+    @Test
+    fun anAddressSharedAgainIntoAGroup() {
+        runBlocking { library.saveLink(SharedLink("https://example.org/a", null), "garden") }
+        send()
+        assertEquals("no choice keeps its group", Saved.KNOWN, save("https://example.org/a"))
+        assertEquals(Waiting.NO, all.single().waiting)
+        assertEquals(Saved.KNOWN, runBlocking { library.saveLink(SharedLink("https://example.org/a", null), "kitchen") })
+        send()
+        assertEquals("kitchen", all.single().groupId)
+        assertEquals("kitchen", server.items.values.single().getString("group_id"))
+    }
+
+    @Test
     fun anAddressInTheTrashComesBackToTheTop() {
         save("https://example.org/a")
         runBlocking { library.change(all.single().copy(deletedAt = 5)) }

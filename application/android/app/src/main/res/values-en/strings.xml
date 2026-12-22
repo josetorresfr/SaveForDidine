@@ -1,5 +1,8 @@
 <resources>
     <string name="saving">Saving…</string>
+    <string name="save_in_group">Save in…</string>
+    <string name="no_group">No group</string>
+    <string name="share_cancelled">Nothing was saved.</string>
     <string name="saved">Saved!</string>
     <plurals name="saved_images">
         <item quantity="one">%d image saved!</item>
@@ -71,6 +74,7 @@
     <string name="open">open</string>
     <string name="select">select</string>
     <string name="edit_named">Edit: %1$s</string>
+    <string name="move_named">Move: %1$s</string>
     <string name="error_group_exists">A group already has this name.</string>
     <string name="error_not_found">This item no longer exists.</string>
     <string name="error_offline">The server does not answer. This needs a network.</string>

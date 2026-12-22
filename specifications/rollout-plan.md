@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 0.5 |
-| Date | 2026-12-20 |
-| Based on | [Functional specification](functional-specification.md) 0.13, [technical design](technical-design.md) 0.7 |
+| Version | 0.6 |
+| Date | 2026-12-22 |
+| Based on | [Functional specification](functional-specification.md) 0.14, [technical design](technical-design.md) 0.7 |
 | Progress | [Rollout progress](rollout-plan-progess.md) |
 
 This plan says in which order version 1 is built, what each lot delivers, and how we know it is finished. It does not replace the specification or the design.
@@ -262,7 +262,7 @@ A third environment would be too much for two users. Before each update, the pro
 
 ## 9. After version 1
 
-In no particular order: AI chat search, other formats (PDF, video, notes), browser extension, choosing a group while saving (SAVE-4), sub-groups (GROUP-7), sharing between accounts.
+In no particular order: AI chat search, other formats (PDF, video, notes), browser extension, sub-groups (GROUP-7), sharing between accounts.
 
 ## 10. Progress
 

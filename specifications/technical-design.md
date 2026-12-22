@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.2 |
-| Date | 2026-12-20 |
+| Version | 1.3 |
+| Date | 2026-12-22 |
 | Status | To be reviewed; decisions to confirm in section 15 |
-| Based on | [Functional specification](functional-specification.md) 0.13 |
+| Based on | [Functional specification](functional-specification.md) 0.14 |
 
 This document says how version 1 is built. Identifiers such as SAVE-6 refer to the functional specification. Its assumptions marked [A] are treated as agreed.
 
@@ -252,6 +252,7 @@ sequenceDiagram
   participant W as Background worker
   participant A as Server
   O->>S: Share link or images
+  S->>S: Choose a group, if there are any
   S->>L: Copy content, create item with its id
   S-->>O: Confirmation, then return
   W->>A: Send when a network is available
@@ -261,9 +262,10 @@ sequenceDiagram
 
 1. A light, transparent screen receives the share (`text/plain`, `image/*`, one or several).
 2. Images are copied to private storage **before the screen closes**, because Android's permission to read them can end with it.
-3. The item is written to the local database with a UUID created on the phone. It is now saved.
-4. The screen closes at once, and a toast confirms the save over the previous application. The item is in the Inbox. A card is drawn only if saving takes more than half a second, or to explain an error for about four seconds.
-5. WorkManager sends the item as soon as there is a network, and retries with increasing delays, including after a restart.
+3. If the local copy of the library has groups, the screen lists the Inbox, then the groups, and waits for one tap (SAVE-4). Without groups it goes on at once. Going back saves nothing, and a toast says so. The list comes from the phone, so it works offline too.
+4. The item is written to the local database with a UUID created on the phone, in the chosen group. It is now saved. A link already in the library moves to the chosen group; an image is sent first and its group just after, as for any change.
+5. The screen closes at once, and a toast confirms the save over the previous application. A card is drawn only if saving takes more than half a second, or to explain an error for about four seconds.
+6. WorkManager sends the item as soon as there is a network, and retries with increasing delays, including after a restart.
 
 **Sent once only:** the server treats the UUID as the key. If the phone resends an item because a reply was lost, the server returns the existing one.
 
@@ -392,6 +394,8 @@ Signing out while items are waiting shows a warning first. They stay on the phon
 
 **Opening links** (VIEW-2) uses the standard Android view action. **Sending an item** to another application (VIEW-7) uses the standard share menu, without SaveForDidine in it; images are copied for it to a temporary folder that only the chosen application may read. **Downloading** an image puts a copy in a "SaveForDidine" album of the phone, without asking for a permission.
 
+**Moving** (GROUP-2): every card has a Move button beside Edit, which lists the Inbox and the groups with the item's own marked, and can create a group and move into it; one item needs no long press. Several items are moved after a long press selects them, with the same list.
+
 ### 11.1 Release
 
 The APK is built and signed on José's PC, so the signing key never leaves it. The key and its password stay outside the repository.
@@ -511,8 +515,7 @@ The build order, with what each lot delivers and when it is finished, is in the 
 
 | Requirements | Section |
 |---|---|
-| SAVE-1 to SAVE-3, SAVE-5 to SAVE-7 | 7.1 |
-| SAVE-4 | Not in version 1 (priority "Later") |
+| SAVE-1 to SAVE-7 | 7.1 |
 | SAVE-8 | 7.4 |
 | SAVE-9 | 7.2 |
 | SAVE-10 | 7.3, 9, 12 |
