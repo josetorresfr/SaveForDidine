@@ -1,9 +1,9 @@
 {
-  "version_code": 5,
-  "version_name": "0.5",
-  "sha256": "d41cf0dfdd837eb467ba30ba1cc8862fad79f42a6c0a14d9059eace873773834",
+  "version_code": 6,
+  "version_name": "0.6",
+  "sha256": "48e056444e79578e47c4c068554a8398619421b16eeaa4da6108aed1a0ec98b2",
   "notes": {
-    "fr": "Le portrait de Didine en entier sur l'écran de connexion",
-    "en": "Didine's whole portrait on the sign-in screen"
+    "fr": "Choix du groupe lors du partage, bouton Déplacer sur chaque élément",
+    "en": "Choose a group when sharing, Move button on every item"
   }
 }
