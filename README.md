@@ -6,6 +6,21 @@
 
 <p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
 
+<div align="center">
+
+[![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](application/android/README.md)
+[![Website](https://img.shields.io/badge/website-React%2019-087EA4?logo=react&logoColor=white)](application/web/README.md)
+[![Docker Hub images](https://img.shields.io/badge/images-Docker%20Hub-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/u/josetorrescourriel)
+[![CI](https://github.com/josetorresfr/SaveForDidine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/josetorresfr/SaveForDidine/actions/workflows/ci.yml)
+[![Last commit](https://img.shields.io/github/last-commit/josetorresfr/SaveForDidine?label=last%20commit)](https://github.com/josetorresfr/SaveForDidine/commits/main)
+
+[![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)](application/android/README.md)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](application/server/README.md)
+[![PostgreSQL](https://img.shields.io/badge/database-PostgreSQL%2018-4169E1?logo=postgresql&logoColor=white)](deploy/compose.yaml)
+[![Keycloak](https://img.shields.io/badge/accounts-Keycloak-4D4D4D?logo=keycloak&logoColor=white)](application/keycloak/README.md)
+
+</div>
+
 > **Status:** version 1, ready on the development side. It now needs a trial on Didine's phone and the first signed APK ([where it stands](specifications/rollout-plan-progess.md#the-13-acceptance-points)). The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](application/android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
 
 ## Why
