@@ -28,7 +28,7 @@ x-keycloak-env: &keycloak-env
 services:
   web:
     <<: *hardening
-    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-web:${SFD_VERSION:-0.1.0}
+    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-web:${SFD_VERSION:-0.2.0}
     build: { context: .., dockerfile: application/web/Dockerfile }
     environment:
       SFD_PUBLIC_URL: ${PUBLIC_URL}
@@ -44,7 +44,7 @@ services:
 
   api: &api
     <<: *hardening
-    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.1.0}
+    image: ${SFD_IMAGES:-josetorrescourriel}/savefordidine-api:${SFD_VERSION:-0.2.0}
     build: { context: .., dockerfile: application/server/Dockerfile }
     environment:
       DATABASE_URL: postgresql+psycopg://savefordidine:${APP_DB_PASSWORD:?run init_env.py first}@postgres/savefordidine

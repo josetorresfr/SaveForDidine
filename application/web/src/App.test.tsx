@@ -143,7 +143,7 @@ test("the About window shows the versions, the credits and Didine's picture", as
   });
   fireEvent.click(await screen.findByRole("button", { name: "À propos" }));
   const dialog = await screen.findByRole("dialog", { name: "À propos de SaveForDidine" });
-  expect(dialog.textContent).toContain("Version 0.1.0");
+  expect(dialog.textContent).toContain(`Version ${__WEB_VERSION__}`);
   expect(dialog.textContent).toContain("Réalisé par José Torres");
   await screen.findByText("fastapi");
   expect(dialog.textContent).toContain("26.8.3");
