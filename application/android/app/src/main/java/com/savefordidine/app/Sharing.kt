@@ -16,41 +16,48 @@ import java.io.File
 
 private val EXTENSIONS = mapOf(
     "image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "image/gif" to "gif", "image/avif" to "avif",
+    "video/mp4" to "mp4", "video/webm" to "webm",
 )
 
-private fun nameOf(item: Item) = "SaveForDidine-${item.id.take(8)}.${EXTENSIONS[item.mime] ?: "jpg"}"
+private fun nameOf(item: Item) = "SaveForDidine-${item.id.take(8)}.${EXTENSIONS[item.mime] ?: if (item.isVideo) "mp4" else "jpg"}"
 
-/** Sends items to another application with the Android share menu: links as text, images as files. */
+/** Sends items to another application with the Android share menu: links as text, images and videos as files. */
 suspend fun shareItems(context: Context, app: App, items: List<Item>) {
     if (items.isEmpty()) return
     val links = items.mapNotNull { it.url }
-    val images = try {
+    val sent = items.filter { it.url == null }
+    val files = try {
         withContext(Dispatchers.IO) {
             val folder = File(context.cacheDir, "shared").apply {
                 deleteRecursively() // what was sent before is no longer needed
                 mkdirs()
             }
-            items.filter { it.url == null }.map { item ->
+            sent.map { item ->
                 val copy = File(folder, nameOf(item))
                 app.picture(item, whole = true).copyTo(copy, overwrite = true)
                 FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
             }
         }
     } catch (_: Exception) {
-        Toast.makeText(context, R.string.image_unavailable, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.file_unavailable, Toast.LENGTH_LONG).show()
         return
     }
-    val intent = Intent(if (images.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
-        type = if (images.isEmpty()) "text/plain" else "image/*"
+    val intent = Intent(if (files.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
+        type = when {
+            files.isEmpty() -> "text/plain"
+            sent.all { it.isVideo } -> "video/*"
+            sent.none { it.isVideo } -> "image/*"
+            else -> "*/*"
+        }
         if (links.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, links.joinToString("\n"))
         if (items.size == 1) items[0].title?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
-        when (images.size) {
+        when (files.size) {
             0 -> Unit
-            1 -> putExtra(Intent.EXTRA_STREAM, images[0])
-            else -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(images))
+            1 -> putExtra(Intent.EXTRA_STREAM, files[0])
+            else -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files))
         }
-        if (images.isNotEmpty()) {
-            clipData = ClipData.newRawUri(null, images[0]).apply { images.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        if (files.isNotEmpty()) {
+            clipData = ClipData.newRawUri(null, files[0]).apply { files.drop(1).forEach { addItem(ClipData.Item(it)) } }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
@@ -60,19 +67,24 @@ suspend fun shareItems(context: Context, app: App, items: List<Item>) {
     context.startActivity(chooser)
 }
 
-/** Puts a copy in the phone's pictures, in a "SaveForDidine" album. No permission is needed for that. */
-suspend fun downloadImage(context: Context, file: File, item: Item): Uri = withContext(Dispatchers.IO) {
+/** Puts a copy in the phone's pictures or videos, in a "SaveForDidine" album. No permission is needed for that. */
+suspend fun downloadFile(context: Context, file: File, item: Item): Uri = withContext(Dispatchers.IO) {
+    val (place, folder) = if (item.isVideo) {
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MOVIES
+    } else {
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_PICTURES
+    }
     val details = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, nameOf(item))
-        put(MediaStore.Images.Media.MIME_TYPE, item.mime ?: "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/SaveForDidine")
-        put(MediaStore.Images.Media.IS_PENDING, 1)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, nameOf(item))
+        put(MediaStore.MediaColumns.MIME_TYPE, item.mime ?: if (item.isVideo) "video/mp4" else "image/jpeg")
+        put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/SaveForDidine")
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, details) ?: error("no place")
+    val uri = resolver.insert(place, details) ?: error("no place")
     try {
         resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     } catch (e: Exception) {
         resolver.delete(uri, null, null)
         throw e

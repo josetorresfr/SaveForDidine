@@ -133,13 +133,13 @@ class LibraryViewModel(application: Application, private val saved: SavedStateHa
         return true
     }
 
-    fun addImages(uris: List<Uri>) {
+    fun addFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             var count = 0
             for (uri in uris) {
                 try {
-                    library.saveImage(uri, currentGroup())
+                    library.saveFile(uri, currentGroup())
                     count++
                 } catch (e: IOException) {
                     Log.w("Library", "image refused: ${e.javaClass.simpleName}")
@@ -148,8 +148,8 @@ class LibraryViewModel(application: Application, private val saved: SavedStateHa
             SyncWorker.start(app)
             val failed = uris.size - count
             message = Message({ resources ->
-                val saved = resources.getQuantityString(R.plurals.saved_images, count, count)
-                val refused = resources.getQuantityString(R.plurals.refused_images, failed, failed)
+                val saved = resources.getQuantityString(R.plurals.saved_files, count, count)
+                val refused = resources.getQuantityString(R.plurals.refused_files, failed, failed)
                 listOfNotNull(saved.takeIf { count > 0 }, refused.takeIf { failed > 0 }).joinToString(" ")
             })
         }

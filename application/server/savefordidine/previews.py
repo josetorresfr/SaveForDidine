@@ -1,6 +1,6 @@
 """Title and picture of a saved link, read by the worker from the site itself.
 
-The address comes from a user, so the server must never be used to reach its own network (design 7.4):
+The address comes from a user, so the server must never be used to reach its own network (design 7.5):
 only http and https on ports 80 and 443, every address of the name checked, the connection made to the
 address that was checked, each redirect checked again, and small limits on time and size.
 """

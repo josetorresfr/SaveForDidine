@@ -1,19 +1,22 @@
 import { Download, ExternalLink, Minus, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "./Dialog";
 import {
   addGroup,
   editItem,
+  fileUrl,
   IMAGE_TYPES,
-  imageUrl,
+  mediaOf,
   nameOf,
-  saveImage,
+  saveFile,
   saveLink,
+  thumbnailUrl,
   useChange,
   useGroups,
   type Item,
   type Saved,
+  VIDEO_TYPES,
 } from "./items";
 import { field, Field, link, primary, Problem, quiet, secondary } from "./ui";
 
@@ -37,7 +40,7 @@ function GroupChoice({ value, onChange }: { value: string; onChange: (id: string
   );
 }
 
-/** Adds a link or images from the website. */
+/** Adds a link, images or videos from the website. */
 export function AddDialog({ group, onClose, onSaved }: { group: string; onClose: () => void; onSaved: (text: string) => void }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState("");
@@ -52,7 +55,7 @@ export function AddDialog({ group, onClose, onSaved }: { group: string; onClose:
       setUrl("");
     }
     for (const file of files) {
-      saved.push(await saveImage({ file, group_id }));
+      saved.push(await saveFile({ file, group_id }));
       setFiles((all) => all.filter((f) => f !== file)); // after a failure, only the rest is sent again
     }
     return saved;
@@ -84,19 +87,19 @@ export function AddDialog({ group, onClose, onSaved }: { group: string; onClose:
         />
         <div className="flex w-full flex-col gap-1">
           <label htmlFor="files" className="font-medium">
-            {t("orImages")}
+            {t("orFiles")}
           </label>
           <input
             id="files"
             type="file"
             multiple
-            accept={IMAGE_TYPES}
+            accept={`${IMAGE_TYPES},${VIDEO_TYPES}`}
             aria-describedby="files-hint"
             className={`${field} py-1.5 file:mr-3 file:min-h-8 file:rounded file:border-0 file:bg-select file:px-3 file:font-medium file:text-select-ink`}
             onChange={(e) => setFiles([...(e.target.files ?? [])])}
           />
           <p id="files-hint" className="text-sm text-muted">
-            {t("imagesHint")}
+            {t("filesHint")}
           </p>
         </div>
         <GroupChoice value={into} onChange={setInto} />
@@ -109,6 +112,8 @@ export function AddDialog({ group, onClose, onSaved }: { group: string; onClose:
   );
 }
 
+const fileName = (item: Item, name: string) => `${name}.${mediaOf(item)?.mime.split("/")[1]}`;
+
 /** Everything about one item: title, note, group. */
 export function EditDialog({ item, onClose, onDelete }: { item: Item; onClose: () => void; onDelete: (item: Item) => void }) {
   const { t, i18n } = useTranslation();
@@ -120,13 +125,14 @@ export function EditDialog({ item, onClose, onDelete }: { item: Item; onClose: (
     const text = (name: string) => String(data.get(name)).trim() || null;
     save.mutate({ id: item.id, title: text("title"), note: text("note"), group_id: group || null }, { onSuccess: onClose });
   };
+  const media = mediaOf(item);
   const size = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
   return (
     <Dialog title={t("edit")} onClose={onClose}>
       <form className="flex flex-col items-start gap-4" onSubmit={submit}>
         <p className="text-sm text-muted">
           {t("savedOn", { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeStyle: "short" }).format(new Date(item.created_at)) })}
-          {item.image && ` · ${item.image.width} × ${item.image.height} · ${size.format(item.image.size / 1048576)} ${t("megabytes")}`}
+          {media && ` · ${media.width} × ${media.height} · ${size.format(media.size / 1048576)} ${t("megabytes")}`}
         </p>
         {item.url ? (
           <a href={item.url} target="_blank" rel="noopener noreferrer" className={`-mx-2 max-w-full text-sm ${link}`}>
@@ -135,9 +141,9 @@ export function EditDialog({ item, onClose, onDelete }: { item: Item; onClose: (
             <span className="sr-only"> {t("newTab")}</span>
           </a>
         ) : (
-          <a href={imageUrl(item)} download={`${nameOf(item) ?? "image"}.${item.image?.mime.split("/")[1]}`} className={`-mx-2 ${link}`}>
+          <a href={fileUrl(item)} download={fileName(item, nameOf(item) ?? t(item.video ? "video" : "image"))} className={`-mx-2 ${link}`}>
             <Download aria-hidden size={16} />
-            {t("download")}
+            {t(item.video ? "downloadVideo" : "download")}
           </a>
         )}
         <Field label={t("title")} name="title" defaultValue={item.title ?? ""} maxLength={500} required={false} placeholder={nameOf(item) ?? ""} />
@@ -201,59 +207,120 @@ export function MoveDialog({ count, onClose, onMove }: { count: number; onClose:
   );
 }
 
-const ZOOMS = [1, 1.5, 2, 3, 4, 6];
+const tool = `${quiet} text-white focus-visible:outline-white`;
 
-/** An image on the whole screen. Click, wheel or buttons to zoom; scroll to move around. */
-export function ImageViewer({ item, onClose }: { item: Item; onClose: () => void }) {
+interface FullScreenProps {
+  item: Item;
+  name: string;
+  tools?: ReactNode;
+  onKey?: (key: string) => void;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/** The whole screen, in black: the name and the tools, then the image or the video. */
+function FullScreen({ item, name, tools, onKey, onClose, children }: FullScreenProps) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [level, setLevel] = useState(0);
-  const zoom = (step: number) => setLevel((l) => Math.min(ZOOMS.length - 1, Math.max(0, l + step)));
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
   }, []);
-  const scale = ZOOMS[level]!;
-  const name = nameOf(item) ?? t("image");
-  const tool = `${quiet} text-white focus-visible:outline-white`;
   return (
     <dialog
       ref={dialog}
       aria-label={name}
       onClose={onClose}
-      onKeyDown={(e) => {
-        if (e.key === "+") zoom(1);
-        if (e.key === "-") zoom(-1);
-      }}
+      onKeyDown={(e) => onKey?.(e.key)}
       className="size-full max-h-none max-w-none overflow-hidden bg-black text-white"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center gap-1 px-2 py-1">
           <p className="mr-auto truncate px-2">{name}</p>
-          <button type="button" className={tool} aria-label={t("zoomOut")} disabled={level === 0} onClick={() => zoom(-1)}>
-            <Minus aria-hidden size={20} />
-          </button>
-          <button type="button" className={tool} aria-label={t("zoomIn")} disabled={level === ZOOMS.length - 1} onClick={() => zoom(1)}>
-            <Plus aria-hidden size={20} />
-          </button>
-          <a href={imageUrl(item)} download={`${name}.${item.image?.mime.split("/")[1]}`} className={tool} aria-label={t("download")}>
+          {tools}
+          <a href={fileUrl(item)} download={fileName(item, name)} className={tool} aria-label={t(item.video ? "downloadVideo" : "download")}>
             <Download aria-hidden size={20} />
           </a>
           <button type="button" className={tool} aria-label={t("close")} onClick={onClose}>
             <X aria-hidden size={22} />
           </button>
         </div>
-        <div className="grid min-h-0 grow overflow-auto" onWheel={(e) => e.ctrlKey || zoom(e.deltaY < 0 ? 1 : -1)}>
-          <img
-            src={imageUrl(item)}
-            alt={name}
-            className={`m-auto object-contain ${level ? "max-w-none cursor-zoom-out" : "cursor-zoom-in"}`}
-            style={{ width: `${scale * 100}%`, height: `${scale * 100}%` }}
-            onClick={() => setLevel(level ? 0 : 2)}
-          />
-        </div>
+        {children}
       </div>
     </dialog>
   );
 }
+
+const ZOOMS = [1, 1.5, 2, 3, 4, 6];
+
+/** Click, wheel or buttons to zoom; scroll to move around. */
+function ImageViewer({ item, onClose }: { item: Item; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [level, setLevel] = useState(0);
+  const zoom = (step: number) => setLevel((l) => Math.min(ZOOMS.length - 1, Math.max(0, l + step)));
+  const scale = ZOOMS[level]!;
+  const name = nameOf(item) ?? t("image");
+  return (
+    <FullScreen
+      item={item}
+      name={name}
+      onClose={onClose}
+      onKey={(key) => {
+        if (key === "+") zoom(1);
+        if (key === "-") zoom(-1);
+      }}
+      tools={
+        <>
+          <button type="button" className={tool} aria-label={t("zoomOut")} disabled={level === 0} onClick={() => zoom(-1)}>
+            <Minus aria-hidden size={20} />
+          </button>
+          <button type="button" className={tool} aria-label={t("zoomIn")} disabled={level === ZOOMS.length - 1} onClick={() => zoom(1)}>
+            <Plus aria-hidden size={20} />
+          </button>
+        </>
+      }
+    >
+      <div className="grid min-h-0 grow overflow-auto" onWheel={(e) => e.ctrlKey || zoom(e.deltaY < 0 ? 1 : -1)}>
+        <img
+          src={fileUrl(item)}
+          alt={name}
+          className={`m-auto object-contain ${level ? "max-w-none cursor-zoom-out" : "cursor-zoom-in"}`}
+          style={{ width: `${scale * 100}%`, height: `${scale * 100}%` }}
+          onClick={() => setLevel(level ? 0 : 2)}
+        />
+      </div>
+    </FullScreen>
+  );
+}
+
+/** The browser's own player. Some browsers cannot read every video, such as the HEVC of recent phones. */
+function VideoViewer({ item, onClose }: { item: Item; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const name = nameOf(item) ?? t("video");
+  return (
+    <FullScreen item={item} name={name} onClose={onClose}>
+      {failed ? (
+        <p role="alert" className="m-auto max-w-md p-6 text-center">
+          {t("videoUnreadable")}
+        </p>
+      ) : (
+        <video
+          src={fileUrl(item)}
+          poster={thumbnailUrl(item)}
+          controls
+          autoPlay
+          playsInline
+          aria-label={name}
+          className="min-h-0 w-full grow bg-black object-contain"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </FullScreen>
+  );
+}
+
+/** An image or a video on the whole screen. */
+export const Viewer = (props: { item: Item; onClose: () => void }) =>
+  props.item.video ? <VideoViewer {...props} /> : <ImageViewer {...props} />;

@@ -1,0 +1,25 @@
+/* Cockpit's packages cannot share its style sheet: these few rules follow its look, light and dark. */
+:root {
+  color-scheme: light;
+  --page: light-dark(#f2f2f2, #151515);
+  --card: light-dark(#fff, #292929);
+  --ink: light-dark(#151515, #fff);
+  --muted: light-dark(#4d4d4d, #c7c7c7);
+  --line: light-dark(#d2d2d2, #4d4d4d);
+}
+:root.dark { color-scheme: dark; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 0.875rem/1.5 "Red Hat Text", RedHatText, system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: 1.5rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+h1 { margin: 0; font-size: 1.5rem; font-weight: 500; }
+h2 { margin: 0 0 0.5rem; font-size: 1.125rem; font-weight: 500; }
+section { margin-top: 1rem; padding: 1.5rem; border-radius: 1rem; background: var(--card); }
+button { padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+meter { width: 16rem; max-width: 100%; vertical-align: middle; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.5rem; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+td:first-child { overflow-wrap: anywhere; }
+.wide { overflow-x: auto; }
+.total { margin: 0; font-size: 2rem; }
+.hint { margin-bottom: 0; color: var(--muted); }

@@ -123,10 +123,11 @@ class App : Application() {
         keepPreferences(api().send("PATCH", "/me", JSONObject().put(name, value)))
     }
 
-    /** The image of an item, or its small picture. Fetched once, then kept on the phone. */
+    /** The image or the video of an item, or its small picture. Fetched once, then kept on the phone. */
     suspend fun picture(item: Item, whole: Boolean): File = withContext(Dispatchers.IO) {
         val library = library.value
         val image = library.image(item.id)
+        val part = if (!whole) "thumbnail" else if (item.isVideo) "video" else "image"
         val wanted = if (whole) image else library.thumbnail(item.id)
         val here = listOf(wanted, image).find { it.exists() }
         if (here != null) {
@@ -134,7 +135,7 @@ class App : Application() {
             return@withContext here
         }
         downloads.withPermit {
-            if (!wanted.exists()) api().download("/items/${item.id}/${if (whole) "image" else "thumbnail"}", wanted)
+            if (!wanted.exists()) api().download("/items/${item.id}/$part", wanted)
         }
         wanted
     }

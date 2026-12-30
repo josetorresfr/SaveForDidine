@@ -1,0 +1,10 @@
+{
+  "version": 0,
+  "tools": {
+    "index": {
+      "label": "SaveForDidine",
+      "order": 90,
+      "keywords": [{ "matches": ["savefordidine", "disk", "usage", "images", "videos", "backups"] }]
+    }
+  }
+}

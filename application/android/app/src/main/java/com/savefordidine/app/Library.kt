@@ -29,7 +29,7 @@ enum class Waiting { NO, NEW, CHANGED }
 @Entity(tableName = "items", indices = [Index("urlKey"), Index("createdAt"), Index("waiting")])
 data class Item(
     @PrimaryKey val id: String,
-    /** "url", "image", or a type added by a later version of the server. */
+    /** "url", "image", "video", or a type added by a later version of the server. */
     val type: String,
     val createdAt: Long,
     val changedAt: Long = createdAt,
@@ -65,6 +65,8 @@ data class Group(
 fun filterOf(json: String) = JSONObject(json).run {
     Filter(text("group"), text("type"), optString("words"), optBoolean("trash"))
 }
+
+val Item.isVideo get() = type == "video"
 
 /** Number of items in one group, or in the Inbox when [groupId] is null. */
 data class GroupCount(val groupId: String?, val count: Int)
@@ -199,12 +201,12 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun groups(): GroupDao
 }
 
-/** Images already viewed stay on the phone, up to this size. */
+/** Images and videos already viewed stay on the phone, up to this size. */
 private const val MAX_KEPT_BYTES = 1024L * 1024 * 1024
 
-class NotAnImage : IOException()
+class NotAccepted : IOException()
 
-class ImageTooBig : IOException()
+class TooBig : IOException()
 
 enum class Saved { NEW, KNOWN, RESTORED }
 
@@ -217,7 +219,7 @@ class Library(private val context: Context, val key: String) {
 
     private val folder by lazy { File(context.filesDir, "images-$key").apply { mkdirs() } }
 
-    /** The image itself: always there until it is sent, then if it was viewed. */
+    /** The image or the video itself: always there until it is sent, then if it was viewed. */
     fun image(id: String) = File(folder, id)
 
     /** The small picture made by the server. */
@@ -249,21 +251,22 @@ class Library(private val context: Context, val key: String) {
         if (restored) Saved.RESTORED else Saved.KNOWN
     }
 
-    suspend fun saveImage(uri: Uri, groupId: String? = null) {
+    suspend fun saveFile(uri: Uri, groupId: String? = null) {
         // Any other kind of address could point to a private file of this application
-        if (uri.scheme != "content") throw NotAnImage()
+        if (uri.scheme != "content") throw NotAccepted()
         val id = UUID.randomUUID().toString()
         val partial = image("$id.part")
         try {
             val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("nothing to read")
-            val mime = stream.use { copyImage(it, partial) }
+            val mime = stream.use { copyFile(it, partial) }
             val size = partial.length()
             if (!partial.renameTo(image(id))) throw IOException("rename failed")
             val now = System.currentTimeMillis()
-            // An image is sent without its group: a later date of change makes the group be sent next
+            val type = if (isVideo(mime)) "video" else "image"
+            // It is sent without its group: a later date of change makes the group be sent next
             val changedAt = if (groupId == null) now else now + 1
             items.put(
-                Item(id, "image", now, changedAt, groupId = groupId, mime = mime, size = size, waiting = Waiting.NEW),
+                Item(id, type, now, changedAt, groupId = groupId, mime = mime, size = size, waiting = Waiting.NEW),
             )
         } catch (e: Exception) {
             partial.delete()
@@ -300,7 +303,7 @@ class Library(private val context: Context, val key: String) {
         thumbnail(id).delete()
     }
 
-    /** Removes the images viewed longest ago when they take too much space, never those waiting to be sent. */
+    /** Removes the images and videos viewed longest ago when they take too much space, never those waiting to be sent. */
     suspend fun trim(limit: Long = MAX_KEPT_BYTES) {
         val files = folder.listFiles().orEmpty().sortedBy { it.lastModified() }
         var total = files.sumOf { it.length() }

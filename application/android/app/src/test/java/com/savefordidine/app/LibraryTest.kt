@@ -36,10 +36,10 @@ class LibraryTest {
 
     private fun save(url: String, note: String? = null) = runBlocking { library.saveLink(SharedLink(url, note)) }
 
-    private fun saveImage(content: ByteArray = PNG) = runBlocking {
+    private fun saveFile(content: ByteArray = PNG) = runBlocking {
         val uri = Uri.parse("content://photos/1")
         shadowOf(context.contentResolver).registerInputStream(uri, content.inputStream())
-        library.saveImage(uri)
+        library.saveFile(uri)
         all.last { it.type == "image" }.id
     }
 
@@ -48,7 +48,7 @@ class LibraryTest {
     @Test
     fun savedThenSentOnce() {
         save("https://example.org/a", "Une note")
-        val image = saveImage()
+        val image = saveFile()
         assertTrue(all.all { it.waiting == Waiting.NEW })
         send()
         send()
@@ -57,6 +57,24 @@ class LibraryTest {
         assertEquals("Une note", server.items.values.first().getString("note"))
         assertArrayEquals(PNG, server.images[image])
         assertTrue("still readable without a network", library.image(image).exists())
+    }
+
+    @Test
+    fun aVideoIsSentAsAVideo() {
+        val content = "1234ftypisom some film".toByteArray()
+        val uri = Uri.parse("content://photos/9")
+        shadowOf(context.contentResolver).registerInputStream(uri, content.inputStream())
+        runBlocking { library.saveFile(uri, "garden") }
+        val saved = all.single()
+        assertEquals("video" to "video/mp4", saved.type to saved.mime)
+        send()
+        assertEquals("PUT /items/${saved.id}/video", server.calls.first())
+        assertArrayEquals(content, server.images[saved.id])
+        val sent = all.single()
+        assertEquals(Waiting.NO, sent.waiting)
+        assertEquals("video", sent.type)
+        assertEquals("garden", sent.groupId)
+        assertEquals("video/mp4", sent.mime)
     }
 
     @Test
@@ -73,7 +91,7 @@ class LibraryTest {
 
     @Test
     fun oneFailureDoesNotHoldBackTheOthers() {
-        val image = saveImage()
+        val image = saveFile()
         save("https://example.org/a")
         server.beforeWork = { if ("image" in it) throw IOException("too slow") }
         assertThrows(IOException::class.java) { send() }
@@ -97,7 +115,7 @@ class LibraryTest {
         val image = runBlocking {
             val uri = Uri.parse("content://photos/1")
             shadowOf(context.contentResolver).registerInputStream(uri, PNG.inputStream())
-            library.saveImage(uri, "garden")
+            library.saveFile(uri, "garden")
             all.single { it.type == "image" }.id
         }
         send()
@@ -155,7 +173,7 @@ class LibraryTest {
 
     @Test
     fun anImageRenamedAndDeletedBeforeSending() {
-        saveImage()
+        saveFile()
         Thread.sleep(5)
         runBlocking { library.change(all.single().copy(title = "Photo", deletedAt = 5)) }
         send()
@@ -177,7 +195,7 @@ class LibraryTest {
 
     @Test
     fun deletedForEverOnTheWebsite() {
-        val image = saveImage()
+        val image = saveFile()
         server.gone += image
         send()
         assertNull(runBlocking { library.items.get(image) })
@@ -187,8 +205,8 @@ class LibraryTest {
     @Test
     fun onlyContentGivenByAnotherApplication() {
         val private = Uri.parse("file:///data/data/com.savefordidine.app/no_backup/session")
-        assertThrows(NotAnImage::class.java) { runBlocking { library.saveImage(private) } }
-        assertThrows(NotAnImage::class.java) { saveImage("bonjour".toByteArray()) }
+        assertThrows(NotAccepted::class.java) { runBlocking { library.saveFile(private) } }
+        assertThrows(NotAccepted::class.java) { saveFile("bonjour".toByteArray()) }
         assertTrue(all.isEmpty())
     }
 
@@ -201,7 +219,7 @@ class LibraryTest {
             before.saveLink(SharedLink("https://example.org/b", null))
             val uri = Uri.parse("content://photos/2")
             shadowOf(context.contentResolver).registerInputStream(uri, PNG.inputStream())
-            before.saveImage(uri)
+            before.saveFile(uri)
             library.adopt(before)
             assertTrue(before.items.everything().isEmpty())
         }

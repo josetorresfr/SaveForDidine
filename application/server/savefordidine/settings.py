@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     keycloak_url: str
     account_client_id: str = "savefordidine-account"
     account_client_secret: SecretStr
-    #: images and thumbnails
+    #: images, videos and thumbnails
     data_dir: Path = Path("/data")
     #: address of the website, as people type it; the MCP address is built from it
     public_url: str = ""

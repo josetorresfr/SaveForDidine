@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SaveForDidine</title>
+    <link rel="stylesheet" href="usage.css" />
+    <script src="../base1/cockpit.js"></script>
+    <script src="usage.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>SaveForDidine: disk space</h1>
+        <button type="button" id="refresh">Refresh</button>
+      </header>
+      <p id="message" role="status">Measuring…</p>
+      <div id="content" hidden>
+        <section>
+          <h2>Total</h2>
+          <p class="total" id="total"></p>
+          <p>
+            <meter id="disk" min="0" aria-label="Disk used, by everything on this server"></meter>
+            <span id="free"></span>
+          </p>
+          <table>
+            <thead>
+              <tr><th scope="col">What</th><th scope="col">Size</th></tr>
+            </thead>
+            <tbody id="parts"></tbody>
+          </table>
+        </section>
+        <section>
+          <h2>Per user</h2>
+          <div class="wide">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">User</th><th scope="col">Items</th><th scope="col">Images</th><th scope="col">Videos</th>
+                  <th scope="col">Previews</th><th scope="col">Total</th><th scope="col">Of which in the Trash</th>
+                </tr>
+              </thead>
+              <tbody id="people"></tbody>
+            </table>
+          </div>
+          <p class="hint">Files only: the database and the backups are shared by everyone.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

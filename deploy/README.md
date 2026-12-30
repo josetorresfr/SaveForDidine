@@ -13,6 +13,7 @@ Needs Docker with Compose, and Python 3 for the settings script.
 | [`Caddyfile`](Caddyfile) | HTTPS certificate and reverse proxy, unless the server already has one |
 | [`postgres/init.sh`](postgres/init.sh) | Creates the two databases at the very first start |
 | [`backup.sh`](backup.sh), [`restore.sh`](restore.sh) | Backup and restore, run on the server |
+| [`cockpit/`](cockpit) | A page for Cockpit with the disk space used, optional |
 | [`apk/`](apk/README.md) | The Android application that the server offers for download |
 
 The server also needs [`application/keycloak`](../application/keycloak/README.md), which `deploy.ps1` sends with this folder.
@@ -141,7 +142,7 @@ To turn it off, set `MCP_ENABLED=false` and follow steps 2 to 4: the assistants'
 
 ## Backup
 
-On the server, `backup.sh` copies both databases and the images while everything keeps running, and keeps the last 14
+On the server, `backup.sh` copies both databases, the images and the videos while everything keeps running, and keeps the last 14
 backups in `~/savefordidine/backups`. Try it once, then let `crontab -e` run it every night:
 
 ```bash
@@ -164,6 +165,27 @@ bash ~/savefordidine/deploy/restore.sh ~/savefordidine/backups/2026-12-20_031500
 
 It first checks that the backup is complete, then asks before replacing everything. The phones download the library
 again by themselves. Restore one on a test machine from time to time: it is the only proof that backups work.
+
+## Disk space
+
+The space used in total, and by each person:
+
+```bash
+docker compose exec api python -m savefordidine.admin usage
+```
+
+If the server has [Cockpit](https://cockpit-project.org), the same figures can have their own page there, with the
+databases, the backups and the free space:
+
+```bash
+sudo bash ~/savefordidine/deploy/cockpit/install.sh
+```
+
+Sign in to Cockpit again: the page is under **Tools**, **SaveForDidine**, and needs administrative access. If the backups
+are not in `~/savefordidine/backups`, add their folder to the command. Run it again after an update.
+
+Both show sizes and numbers of items, never what was saved. A deleted account whose library remains appears under its
+Keycloak `ID`.
 
 ## Deleting an account for good
 

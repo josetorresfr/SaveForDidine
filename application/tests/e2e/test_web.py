@@ -7,6 +7,7 @@ import io
 import os
 import re
 
+import av
 import httpx
 import pytest
 from axe_playwright_python.sync_playwright import Axe
@@ -21,6 +22,22 @@ def picture(size=(1200, 1600), colour="teal") -> dict:
     out = io.BytesIO()
     Image.new("RGB", size, colour).save(out, "JPEG")
     return {"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": out.getvalue()}
+
+
+def film(name="film.webm") -> dict:
+    """Three seconds, in a format that every browser reads."""
+    out = io.BytesIO()
+    with av.open(out, "w", format="webm") as video:
+        stream = video.add_stream("libvpx", rate=10)
+        stream.codec_context.width, stream.codec_context.height = 320, 240
+        stream.codec_context.pix_fmt = "yuv420p"
+        frame = Image.new("RGB", (320, 240), "teal")
+        for _ in range(30):
+            for packet in stream.encode(av.VideoFrame.from_image(frame)):
+                video.mux(packet)
+        for packet in stream.encode():
+            video.mux(packet)
+    return {"name": name, "mimeType": "video/webm", "buffer": out.getvalue()}
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +80,7 @@ def add_link(page: Page, address: str, message: str = "Saved!") -> None:
 
 def add_images(page: Page, *files: dict) -> None:
     page.get_by_role("button", name="Add").first.click()
-    page.get_by_label("Or images").set_input_files(list(files))
+    page.get_by_label("Or images and videos").set_input_files(list(files))
     page.get_by_role("dialog").get_by_role("button", name="Add").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
 
@@ -86,7 +103,7 @@ def test_every_page_in_the_three_themes(page):
     expect(page.get_by_role("heading", name="Nothing to sort, everything to keep")).to_be_visible()
     accessible(page)
     add_link(page, "example.test/lemon-tart")
-    add_images(page, picture(), picture((1600, 900), "pink"))
+    add_images(page, picture(), picture((1600, 900), "pink"), film())
     page.get_by_role("link", name="Manage groups").click()
     page.get_by_label("New group").fill("Kitchen")
     page.get_by_role("button", name="Create").click()
@@ -138,11 +155,59 @@ def test_images(page):
     page.keyboard.press("Escape")
     expect(viewer).to_have_count(0)
     page.get_by_role("button", name="Add").first.click()
-    page.get_by_label("Or images").set_input_files(
+    page.get_by_label("Or images and videos").set_input_files(
         {"name": "page.jpg", "mimeType": "image/jpeg", "buffer": b"<html>"}
     )
     page.get_by_role("dialog").get_by_role("button", name="Add").click()
     expect(page.get_by_role("alert")).to_have_text("This file is not an accepted image.")
+
+
+def test_videos(page):
+    add_images(page, picture(), film())
+    page.get_by_role("button", name="Videos", exact=True).click()
+    item = page.get_by_role("main").get_by_role("listitem")
+    expect(item).to_have_count(1)
+    expect(item.locator("img")).to_have_js_property("naturalWidth", 320)
+    item.get_by_role("button", name=re.compile("^Video from")).click()
+    viewer = page.get_by_role("dialog")
+    player = viewer.locator("video")
+    player.evaluate("v => new Promise(done => { v.ontimeupdate = () => v.currentTime > 0.3 && done() })")
+    accessible(page)
+    # jumping ahead needs the server to send a part of the file
+    player.evaluate("v => { v.pause(); v.currentTime = 2.5 }")
+    expect(player).to_have_js_property("seeking", False)
+    expect(player).to_have_js_property("currentTime", 2.5)
+    with page.expect_download() as download:
+        viewer.get_by_role("link", name="Download the video").click()
+    assert download.value.suggested_filename.endswith(".webm")
+    page.keyboard.press("Escape")
+    expect(viewer).to_have_count(0)
+    page.get_by_role("button", name="Add").first.click()
+    page.get_by_label("Or images and videos").set_input_files(film() | {"buffer": b"<html>"})
+    page.get_by_role("dialog").get_by_role("button", name="Add").click()
+    expect(page.get_by_role("alert")).to_have_text("This file is not an accepted video.")
+
+
+def test_a_video_the_browser_cannot_play(page):
+    add_images(page, film())
+    page.route("**/video", lambda route: route.fulfill(body=b"unknown", content_type="video/webm"))
+    page.get_by_role("main").get_by_role("button", name=re.compile("^Video from")).click()
+    expect(page.get_by_role("alert")).to_contain_text("This browser cannot play this video.")
+
+
+def test_large_videos_and_their_limit(person):
+    """Through nginx: more than an image can have, and the same answer from it as from the API."""
+    browser, headers = person.browser(), {"Origin": PUBLIC}
+    path = "/webapi/v1/items/00000000-0000-4000-8000-000000000001/video"
+    # the limit is not reached: this is only refused for its content
+    r = browser.put(path, content=b"x" * 90 * 1024 * 1024, headers=headers)
+    assert (r.status_code, r.json()["code"]) == (415, "VIDEO_NOT_ACCEPTED")
+    for size in (100 * 1024 * 1024 + 1, 110 * 1024 * 1024):
+        r = browser.put(path, content=b"x" * size, headers=headers)
+        assert (r.status_code, r.json()["code"]) == (413, "VIDEO_TOO_BIG")
+    assert browser.put(path, content=b"x").status_code == 403, "not from our own pages"
+    assert httpx.put(f"{PUBLIC}{path}", content=b"x", headers=headers).status_code == 401
+    assert httpx.put(f"{PUBLIC}{path.replace('/webapi', '/api')}", content=b"x").status_code == 401
 
 
 @pytest.mark.parametrize("megabytes", [21, 40])

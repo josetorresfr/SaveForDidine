@@ -52,7 +52,8 @@ import com.savefordidine.app.Item
 import com.savefordidine.app.LibraryViewModel
 import com.savefordidine.app.Preferences
 import com.savefordidine.app.R
-import com.savefordidine.app.downloadImage
+import com.savefordidine.app.downloadFile
+import com.savefordidine.app.isVideo
 import com.savefordidine.app.openLink
 import com.savefordidine.app.shareItems
 import kotlinx.coroutines.launch
@@ -225,9 +226,13 @@ fun AccountScreen(
     }
 }
 
-/** An image on the whole screen, with zoom, and buttons to send it or keep a copy in the phone's pictures. */
 @Composable
-fun ImageScreen(item: Item, onClose: () -> Unit) {
+private fun Problem(text: Int, modifier: Modifier) =
+    Text(stringResource(text), modifier.padding(24.dp), color = Color.White)
+
+/** An image, with zoom, or a video on the whole screen, and buttons to send it or keep a copy in the phone's album. */
+@Composable
+fun FileScreen(item: Item, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as App
     val scope = rememberCoroutineScope()
@@ -236,18 +241,19 @@ fun ImageScreen(item: Item, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     StatusIcons(Color.Black)
     val file by produceState<Result<File>?>(null, item.id) { value = runCatching { app.picture(item, whole = true) } }
+    var unreadable by remember(item.id) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (val found = file) {
             null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             else -> found.fold(
-                { ZoomImage(it, nameOf(item), Modifier.fillMaxSize()) },
                 {
-                    Text(
-                        stringResource(R.string.image_unavailable),
-                        Modifier.align(Alignment.Center).padding(24.dp),
-                        color = Color.White,
-                    )
+                    when {
+                        unreadable -> Problem(R.string.video_unreadable, Modifier.align(Alignment.Center))
+                        item.isVideo -> VideoPlayer(it, nameOf(item), { unreadable = true }, Modifier.fillMaxSize().safeDrawingPadding())
+                        else -> ZoomImage(it, nameOf(item), Modifier.fillMaxSize())
+                    }
                 },
+                { Problem(R.string.file_unavailable, Modifier.align(Alignment.Center)) },
             )
         }
         Row(Modifier.safeDrawingPadding().fillMaxWidth().background(Color.Black.copy(alpha = 0.5f))) {
@@ -259,7 +265,7 @@ fun ImageScreen(item: Item, onClose: () -> Unit) {
                 BarIcon(R.drawable.ic_share, stringResource(R.string.share)) { scope.launch { shareItems(context, app, listOf(item)) } }
                 BarIcon(R.drawable.ic_download, stringResource(R.string.download)) {
                     scope.launch {
-                        val done = runCatching { downloadImage(context, app.picture(item, whole = true), item) }.isSuccess
+                        val done = runCatching { downloadFile(context, app.picture(item, whole = true), item) }.isSuccess
                         snackbar.showSnackbar(resources.getString(if (done) R.string.downloaded else R.string.error_failed))
                     }
                 }

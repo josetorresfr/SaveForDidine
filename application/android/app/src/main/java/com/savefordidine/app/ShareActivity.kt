@@ -173,7 +173,7 @@ private fun Choice(name: String, hint: String? = null, hintColor: Color = Color.
 
 /** What was shared, read before anything is saved. */
 private sealed interface Content {
-    class Images(val uris: List<Uri>) : Content
+    class Files(val uris: List<Uri>) : Content
     class Link(val link: SharedLink) : Content
 }
 
@@ -188,12 +188,12 @@ class Outcome(
 ) {
     fun text(context: Context): String {
         val text = if (count > 1) {
-            context.resources.getQuantityString(R.plurals.saved_images, count, count)
+            context.resources.getQuantityString(R.plurals.saved_files, count, count)
         } else {
             context.getString(message)
         }
         if (count == 0 || failed == 0) return text
-        return text + " " + context.resources.getQuantityString(R.plurals.refused_images, failed, failed)
+        return text + " " + context.resources.getQuantityString(R.plurals.refused_files, failed, failed)
     }
 }
 
@@ -249,7 +249,7 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         decided = true
         val app = getApplication<App>()
         val outcome = when (val found = content!!) {
-            is Content.Images -> saveImages(app.library.value, found.uris, groupId)
+            is Content.Files -> saveFiles(app.library.value, found.uris, groupId)
             is Content.Link -> saveLink(app.library.value, found.link, groupId)
         }
         Log.i(TAG, "${if (outcome.saved) "saved" else "refused"} in ${SystemClock.elapsedRealtime() - startedAt} ms")
@@ -264,8 +264,11 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun contentOf(intent: Intent): Content? {
-        val images = if (intent.type?.startsWith("image/") == true) imagesOf(intent) else emptyList()
-        if (images.isNotEmpty()) return Content.Images(images)
+        // "*/*" when images and videos are shared together
+        val type = intent.type.orEmpty()
+        val hasFiles = type == "*/*" || type.startsWith("image/") || type.startsWith("video/")
+        val files = if (hasFiles) filesOf(intent) else emptyList()
+        if (files.isNotEmpty()) return Content.Files(files)
         return intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { findLink(it.toString()) }?.let(Content::Link)
     }
 
@@ -282,27 +285,27 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Each image is saved apart: a bad one does not prevent the others. */
-    private suspend fun saveImages(library: Library, images: List<Uri>, groupId: String?): Outcome {
+    /** Each file is saved apart: a bad one does not prevent the others. */
+    private suspend fun saveFiles(library: Library, files: List<Uri>, groupId: String?): Outcome {
         var error = R.string.error_failed
         var count = 0
-        for (image in images) {
+        for (file in files) {
             try {
-                library.saveImage(image, groupId)
+                library.saveFile(file, groupId)
                 count++
-            } catch (_: NotAnImage) {
-                error = R.string.error_not_image
-            } catch (_: ImageTooBig) {
+            } catch (_: NotAccepted) {
+                error = R.string.error_not_accepted
+            } catch (_: TooBig) {
                 error = R.string.error_too_big
             } catch (e: Exception) {
                 Log.w(TAG, "save failed", e)
             }
         }
-        return Outcome(if (count > 0) R.string.saved else error, count > 0, count, images.size - count)
+        return Outcome(if (count > 0) R.string.saved else error, count > 0, count, files.size - count)
     }
 
     @Suppress("DEPRECATION") // the typed versions are unreliable on Android 13
-    private fun imagesOf(intent: Intent): List<Uri> =
+    private fun filesOf(intent: Intent): List<Uri> =
         if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
             intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty().filterNotNull()
         } else {

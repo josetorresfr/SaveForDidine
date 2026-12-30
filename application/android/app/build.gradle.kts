@@ -14,8 +14,8 @@ android {
         applicationId = "com.savefordidine.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
         // Return address after sign-in, known to Keycloak: the same for every build
         manifestPlaceholders["appAuthRedirectScheme"] = "com.savefordidine.app"
     }

@@ -120,7 +120,7 @@ private fun JSONObject.time(name: String): Long? = text(name)?.let { Instant.par
 
 /** An item as the server describes it. */
 fun itemOf(json: JSONObject): Item {
-    val image = json.optJSONObject("image")
+    val file = json.optJSONObject("image") ?: json.optJSONObject("video")
     return Item(
         id = json.getString("id"),
         type = json.getString("type"),
@@ -130,10 +130,10 @@ fun itemOf(json: JSONObject): Item {
         title = json.text("title"),
         note = json.text("note"),
         groupId = json.text("group_id"),
-        mime = image?.getString("mime"),
-        size = image?.getLong("size"),
-        width = image?.getInt("width"),
-        height = image?.getInt("height"),
+        mime = file?.getString("mime"),
+        size = file?.getLong("size"),
+        width = file?.getInt("width"),
+        height = file?.getInt("height"),
         thumbnail = json.getBoolean("thumbnail"),
         deletedAt = json.time("deleted_at"),
     )

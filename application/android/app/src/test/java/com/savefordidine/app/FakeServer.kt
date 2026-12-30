@@ -55,9 +55,10 @@ class FakeServer : Remote {
         val id = path.removePrefix("/items/").substringBefore('/')
         if (id in gone) throw ApiError(410, "GONE")
         images[id] = file.readBytes()
-        val image = JSONObject().put("mime", mime).put("size", file.length()).put("width", 1).put("height", 1)
+        val details = JSONObject().put("mime", mime).put("size", file.length()).put("width", 1).put("height", 1)
+        val type = path.substringAfterLast('/').substringBefore('?')
         val found = items.getOrPut(id) {
-            item(id, "image", path.substringAfter("created_at=")).put("image", image).put("thumbnail", true)
+            item(id, type, path.substringAfter("created_at=")).put(type, details).put("thumbnail", true)
         }
         JSONObject().put("outcome", "created").put("item", found)
     }

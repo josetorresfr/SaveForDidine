@@ -25,7 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import com.savefordidine.app.ui.AccountScreen
 import com.savefordidine.app.ui.AppTheme
 import com.savefordidine.app.ui.GroupsScreen
-import com.savefordidine.app.ui.ImageScreen
+import com.savefordidine.app.ui.FileScreen
 import com.savefordidine.app.ui.LibraryScreen
 import com.savefordidine.app.ui.Look
 import com.savefordidine.app.ui.SignInScreen
@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     val image = viewed?.let { id -> items?.find { it.id == id } }
                     when {
-                        image != null -> ImageScreen(image) { viewed = null }
+                        image != null -> FileScreen(image) { viewed = null }
                         screen == "groups" -> GroupsScreen(library) { screen = "library" }
                         screen == "account" -> {
                             val waiting by remember { app.library.value.items.waitingCount() }.collectAsState(0)

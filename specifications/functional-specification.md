@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.14, draft |
-| Date | 2026-12-22 |
+| Version | 0.15, draft |
+| Date | 2026-12-30 |
 | Status | To be reviewed; open questions in section 11 |
 | Source | [`initial_prompt.md`](../initial_prompt.md) |
 
@@ -37,7 +37,7 @@ Each person has their own account and their own library, which other users canno
 | Android application | iPhone application |
 | Website for PC | Browser extension |
 | Server on Ubuntu, deployed with Docker | Publishing on the Play Store |
-| URLs and images | Video, PDF, text notes and other formats |
+| URLs, images and videos | PDF, text notes and other formats |
 | Groups, deletion, search [A] | Sharing between users, public links |
 | User management in Keycloak | Account screens in the application |
 | Secure access point for AI assistants, with one search tool | AI chat search itself, to be specified later |
@@ -47,7 +47,7 @@ Each person has their own account and their own library, which other users canno
 
 | Term | Meaning |
 |---|---|
-| **Item** | One saved thing: a URL or an image |
+| **Item** | One saved thing: a URL, an image or a video |
 | **Group** | A named collection of items, created by the user |
 | **Inbox** | Where items without a group are shown |
 | **Trash** | Where deleted items wait before permanent removal [A] |
@@ -61,16 +61,16 @@ Priority: **Must** = needed for version 1; **Should** = wanted in version 1, can
 
 | ID | Requirement | Priority |
 |---|---|---|
-| SAVE-1 | SaveForDidine appears in the Android share menu for links and images. | Must |
+| SAVE-1 | SaveForDidine appears in the Android share menu for links, images and videos. | Must |
 | SAVE-2 | Sharing saves the item without any mandatory field. It goes to the group chosen while sharing (SAVE-4), or to the Inbox. | Must |
 | SAVE-3 | After sharing, and choosing a group when there is a choice (SAVE-4), the user returns at once to the application they came from. A short confirmation appears over it, without waiting for an answer. | Must |
 | SAVE-4 | When the library has groups, sharing shows a list: the Inbox (no group) first, then the groups in their order. One tap saves there. Without groups, saving is immediate. Going back saves nothing and says so. A link already saved moves to the group chosen; choosing the Inbox leaves it where it is. | Must |
-| SAVE-5 | Several images can be shared at once; each becomes one item. | Should |
+| SAVE-5 | Several images and videos can be shared at once; each becomes one item. | Should |
 | SAVE-6 | Without a network, the item is kept on the phone and sent when the connection returns. | Must [A] |
 | SAVE-7 | When shared text contains a URL and other words, the URL is saved and the words are kept as a note. | Should |
 | SAVE-8 | For a URL, the title and preview image are retrieved automatically. If that fails, the item is still saved and shows its address. | Should |
 | SAVE-9 | If a URL is already in the library, the user is told and no duplicate is created. | Should |
-| SAVE-10 | On the website, the user can paste a URL or upload an image. | Should |
+| SAVE-10 | On the website, the user can paste a URL, or upload an image or a video. | Should |
 
 ### 5.2 Reviewing and opening
 
@@ -78,11 +78,11 @@ Priority: **Must** = needed for version 1; **Should** = wanted in version 1, can
 |---|---|---|
 | VIEW-1 | Items are listed newest first, with preview, title, type and date. | Must |
 | VIEW-2 | Opening a URL launches it in the default browser, or in the matching application if Android proposes one. | Must |
-| VIEW-3 | Opening an image shows it full screen with zoom. | Must |
+| VIEW-3 | Opening an image shows it full screen with zoom. Opening a video plays it full screen; when the browser or the phone cannot play it, a message says so and the video can be downloaded. | Must |
 | VIEW-4 | The list can be filtered by group and by type. | Must |
 | VIEW-5 | Search covers titles, addresses, notes and group names. | Should |
 | VIEW-6 | The user can edit an item's title and note. | Should |
-| VIEW-7 | The user can send an item to another application, or download an image. | Could |
+| VIEW-7 | The user can send an item to another application, or download an image or a video. | Could |
 
 ### 5.3 Groups
 
@@ -102,7 +102,7 @@ Priority: **Must** = needed for version 1; **Should** = wanted in version 1, can
 |---|---|---|
 | DEL-1 | The user can delete one item or several selected items. | Must |
 | DEL-2 | Deleted items go to the Trash and can be restored for 30 days [A]. | Should |
-| DEL-3 | Emptying the Trash is permanent, asks for confirmation, and removes the image files from the server. | Should |
+| DEL-3 | Emptying the Trash is permanent, asks for confirmation, and removes the image and video files from the server. | Should |
 
 If the Trash is not delivered in version 1, DEL-1 must ask for confirmation.
 
@@ -225,7 +225,8 @@ Figures are proposed targets [A].
 | No obfuscation | The code of the server, website and application is delivered without obfuscation. |
 | Speed | The user is back in the previous application, with the save confirmed, within 2 seconds, with or without a network. |
 | Volume | The library stays fluid with 10,000 items. |
-| Image size | Up to 20 MB per image; a clear message appears beyond that. |
+| File size | Up to 20 MB per image and 100 MB per video; a clear message appears beyond that. |
+| Disk space | The server's administrator can see the disk space used in total and per person, with a command or in Cockpit. It shows sizes and numbers of items, never what was saved. |
 | Compatibility | Android 10 or later; current versions of Chrome, Edge and Firefox. |
 | Extensibility | A new item type can be added without changing existing items. |
 

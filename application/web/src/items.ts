@@ -2,6 +2,13 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, request, send } from "./api";
 
+export interface Media {
+  mime: string;
+  size: number;
+  width: number;
+  height: number;
+}
+
 export interface Item {
   id: string;
   type: string;
@@ -9,7 +16,8 @@ export interface Item {
   note: string | null;
   group_id: string | null;
   url: string | null;
-  image: { mime: string; size: number; width: number; height: number } | null;
+  image: Media | null;
+  video: (Media & { duration: number }) | null;
   thumbnail: boolean;
   created_at: string;
   deleted_at: string | null;
@@ -43,7 +51,12 @@ export interface Filter {
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif,image/avif";
 
-export const imageUrl = (item: Item) => `/webapi/v1/items/${item.id}/image`;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm";
+
+export const mediaOf = (item: Item): Media | null => item.image ?? item.video;
+/** The image or the video itself. */
+export const fileUrl = (item: Item) => `/webapi/v1/items/${item.id}/${item.video ? "video" : "image"}`;
 export const thumbnailUrl = (item: Item) => `/webapi/v1/items/${item.id}/thumbnail`;
 
 export const site = (item: Item) => (item.url ? new URL(item.url).hostname.replace(/^www\./, "") : null);
@@ -93,9 +106,12 @@ export function useChange<In, Out>(change: (input: In) => Promise<Out>) {
 export const saveLink = (link: { url: string; group_id: string | null }) =>
   send<Saved>("PUT", `/items/${crypto.randomUUID()}`, link);
 
-export async function saveImage({ file, group_id }: { file: File; group_id: string | null }): Promise<Saved> {
-  if (file.size > MAX_IMAGE_BYTES) throw new ApiError(413, "IMAGE_TOO_BIG");
-  const saved = await request<Saved>(`/items/${crypto.randomUUID()}/image`, { method: "PUT", body: file });
+/** An image or a video. */
+export async function saveFile({ file, group_id }: { file: File; group_id: string | null }): Promise<Saved> {
+  const video = file.type.startsWith("video/");
+  if (file.size > (video ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) throw new ApiError(413, video ? "VIDEO_TOO_BIG" : "IMAGE_TOO_BIG");
+  const path = `/items/${crypto.randomUUID()}/${video ? "video" : "image"}`;
+  const saved = await request<Saved>(path, { method: "PUT", body: file });
   if (group_id) await editItem({ id: saved.item.id, group_id });
   return saved;
 }

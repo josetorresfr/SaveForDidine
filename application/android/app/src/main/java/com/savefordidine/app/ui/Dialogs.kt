@@ -233,13 +233,13 @@ fun MoveDialog(
     )
 }
 
-/** A link typed or pasted, or images from the phone. */
+/** A link typed or pasted, or images and videos from the phone. */
 @Composable
-fun AddDialog(onLink: (String) -> Boolean, onImages: (List<Uri>) -> Unit, onClose: () -> Unit) {
+fun AddDialog(onLink: (String) -> Boolean, onFiles: (List<Uri>) -> Unit, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var refused by rememberSaveable { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(PickMultipleVisualMedia(50)) {
-        onImages(it)
+        onFiles(it)
         if (it.isNotEmpty()) onClose()
     }
     fun add() {
@@ -265,12 +265,12 @@ fun AddDialog(onLink: (String) -> Boolean, onImages: (List<Uri>) -> Unit, onClos
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     singleLine = true,
                 )
-                Text(stringResource(R.string.or_images), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.or_files), style = MaterialTheme.typography.titleSmall)
                 OutlinedButton(
-                    { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) },
                     Modifier.heightIn(min = 44.dp),
                     shape = MaterialTheme.shapes.small,
-                ) { Text(stringResource(R.string.choose_images)) }
+                ) { Text(stringResource(R.string.choose_files)) }
             }
         },
     )

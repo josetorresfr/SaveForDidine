@@ -2,7 +2,7 @@ import { FolderInput, Inbox, LayoutGrid, Plus, RotateCcw, Settings2, Trash2, X }
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { AddDialog, EditDialog, ImageViewer, MoveDialog } from "./dialogs";
+import { AddDialog, EditDialog, MoveDialog, Viewer } from "./dialogs";
 import { Dialog } from "./Dialog";
 import { ItemCard } from "./ItemCard";
 import { changeItems, emptyTrash, useChange, useGroups, useItems, type Filter, type Item } from "./items";
@@ -56,7 +56,7 @@ function TypeFilter() {
   const current = params.get("type") ?? "";
   return (
     <div role="group" aria-label={t("type")} className="flex gap-1">
-      {["", "url", "image"].map((type) => (
+      {["", "url", "image", "video"].map((type) => (
         <button
           key={type}
           type="button"
@@ -251,7 +251,7 @@ export function LibraryPage({ trash = false, adding = false, onAdd }: { trash?: 
                 selected={chosen.has(item.id)}
                 selecting={selecting}
                 onSelect={select}
-                onOpenImage={setViewed}
+                onOpenFile={setViewed}
                 onEdit={trash ? undefined : setEdited}
               />
             ))}
@@ -327,7 +327,7 @@ export function LibraryPage({ trash = false, adding = false, onAdd }: { trash?: 
           }}
         />
       )}
-      {viewed && <ImageViewer item={viewed} onClose={() => setViewed(undefined)} />}
+      {viewed && <Viewer item={viewed} onClose={() => setViewed(undefined)} />}
       {asking === "move" && (
         <MoveDialog
           count={chosen.size}

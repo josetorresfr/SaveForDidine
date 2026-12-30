@@ -4,7 +4,7 @@
 
 <h1 align="center">SaveForDidine</h1>
 
-<p align="center">Save links and images from your phone, and find them again on your phone or PC.</p>
+<p align="center">Save links, images and videos from your phone, and find them again on your phone or PC.</p>
 
 <div align="center">
 
@@ -21,7 +21,7 @@
 
 </div>
 
-> **Status:** version 1, ready on the development side. It now needs a trial on Didine's phone and the first signed APK ([where it stands](specifications/rollout-plan-progess.md#the-13-acceptance-points)). The server and the website work: accounts, links, images, groups, search and Trash. The [Android application](application/android/README.md) offers the same functions as the website, and saves links and images even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
+> **Status:** version 1, ready on the development side. It now needs a trial on Didine's phone and the first signed APK ([where it stands](specifications/rollout-plan-progess.md#the-13-acceptance-points)). The server and the website work: accounts, links, images, videos, groups, search and Trash. The [Android application](application/android/README.md) offers the same functions as the website, and saves links, images and videos even without a network. Links get their title and picture from the site, and the website offers the application to signed-in people. An AI assistant can search a library, once the administrator turns it on ([deployment](deploy/README.md#search-by-an-ai-assistant)).
 
 ## Why
 
@@ -43,7 +43,7 @@ SaveForDidine gives them a proper home, and saving stays as quick as sharing a m
 
 ## What it does
 
-- **Save** a link or an image from the Android share menu, even without a network
+- **Save** a link, an image or a video from the Android share menu, even without a network
 - **Find and open** saved items on the phone or on the website
 - **Sort** items into groups
 - **Delete** what is no longer needed
@@ -172,7 +172,7 @@ git pull
 .\deploy\deploy.ps1 savefordidine.example.org -SshUser ubuntu
 ```
 
-Backups, restoring, and the search by an AI assistant are explained in the [installation guide](deploy/README.md).
+Backups, restoring, the disk space used, and the search by an AI assistant are explained in the [installation guide](deploy/README.md).
 
 ## Documentation
 

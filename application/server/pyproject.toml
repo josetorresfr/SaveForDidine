@@ -1,10 +1,11 @@
 [project]
 name = "savefordidine"
-version = "0.1.0"
+version = "0.2.0"
 description = "SaveForDidine server: API for the website and the Android application"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.20",
+    "av>=16",
     "fastapi>=0.168",
     "httpx>=0.28",
     "mcp>=2.4",

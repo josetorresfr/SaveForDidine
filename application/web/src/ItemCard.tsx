@@ -1,12 +1,13 @@
-import { Check, ImageOff, Pencil } from "lucide-react";
+import { Check, ImageOff, Pencil, Play } from "lucide-react";
 import { memo, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { nameOf, site, thumbnailUrl, type Item } from "./items";
+import { mediaOf, nameOf, site, thumbnailUrl, type Item } from "./items";
 import { focus } from "./ui";
 
 /** Photo album: prints of three heights. Each height goes with the number of 4-pixel rows it takes. */
-function shape({ image }: Item) {
-  const ratio = image ? image.width / image.height : 1.6;
+function shape(item: Item) {
+  const media = mediaOf(item);
+  const ratio = media ? media.width / media.height : 1.6;
   if (ratio > 1.2) return { card: "album:row-span-60", picture: "album:h-32" };
   if (ratio > 0.8) return { card: "album:row-span-72", picture: "album:h-44" };
   return { card: "album:row-span-86", picture: "album:h-58" };
@@ -40,15 +41,15 @@ interface Props {
   /** something is selected: a click then selects instead of opening. A ref, so the whole list is not drawn again */
   selecting: RefObject<boolean>;
   onSelect: (item: Item, range: boolean) => void;
-  onOpenImage: (item: Item) => void;
+  onOpenFile: (item: Item) => void;
   /** not offered in the Trash */
   onEdit?: (item: Item) => void;
 }
 
-export const ItemCard = memo(function ItemCard({ item, group, selected, selecting, onSelect, onOpenImage, onEdit }: Props) {
+export const ItemCard = memo(function ItemCard({ item, group, selected, selecting, onSelect, onOpenFile, onEdit }: Props) {
   const { t, i18n } = useTranslation();
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(item.created_at));
-  const name = nameOf(item) ?? t("imageOf", { date });
+  const name = nameOf(item) ?? t(item.video ? "videoOf" : "imageOf", { date });
   const { card, picture } = shape(item);
   // the whole card opens the item
   const title = `line-clamp-2 text-left font-semibold wrap-anywhere after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-ink`;
@@ -58,10 +59,14 @@ export const ItemCard = memo(function ItemCard({ item, group, selected, selectin
         selected ? "outline-3 -outline-offset-3 outline-brand" : ""
       } garden:flex garden:items-center garden:gap-4 garden:rounded-none garden:border-b garden:border-line garden:bg-transparent garden:p-2 garden:contain-intrinsic-size-[auto_5rem] garden:hover:bg-select/50 album:mb-4 album:p-2 album:shadow-md`}
     >
-      <Picture
-        item={item}
-        className={`h-32 w-full garden:h-16 garden:w-24 garden:rounded-card ${picture} ${selected ? "opacity-60" : ""}`}
-      />
+      <div className={`relative h-32 w-full shrink-0 garden:h-16 garden:w-24 ${picture}`}>
+        <Picture item={item} className={`size-full garden:rounded-card ${selected ? "opacity-60" : ""}`} />
+        {item.video && (
+          <span aria-hidden className="absolute inset-0 m-auto flex size-10 items-center justify-center rounded-full bg-black/60 text-white">
+            <Play size={20} fill="currentColor" />
+          </span>
+        )}
+      </div>
       <div className="flex h-22 items-start gap-1 py-2 pl-3 garden:h-auto garden:min-w-0 garden:grow garden:items-center garden:p-0 album:h-20 album:pl-1">
         <div className="min-w-0 grow leading-snug">
           {item.url ? (
@@ -80,12 +85,12 @@ export const ItemCard = memo(function ItemCard({ item, group, selected, selectin
               <span className="sr-only"> {t("newTab")}</span>
             </a>
           ) : (
-            <button type="button" className={title} onClick={(e) => (selecting.current ? onSelect(item, e.shiftKey) : onOpenImage(item))}>
+            <button type="button" className={title} onClick={(e) => (selecting.current ? onSelect(item, e.shiftKey) : onOpenFile(item))}>
               {name}
             </button>
           )}
           <p className="truncate text-sm text-muted">
-            {[site(item) ?? t("image"), group, date].filter(Boolean).join(" · ")}
+            {[site(item) ?? t(item.video ? "video" : "image"), group, date].filter(Boolean).join(" · ")}
           </p>
         </div>
         {onEdit && (

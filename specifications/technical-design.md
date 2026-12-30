@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.3 |
-| Date | 2026-12-22 |
+| Version | 1.4 |
+| Date | 2026-12-30 |
 | Status | To be reviewed; decisions to confirm in section 15 |
-| Based on | [Functional specification](functional-specification.md) 0.14 |
+| Based on | [Functional specification](functional-specification.md) 0.15 |
 
 This document says how version 1 is built. Identifiers such as SAVE-6 refer to the functional specification. Its assumptions marked [A] are treated as agreed.
 
@@ -54,6 +54,7 @@ Versions were read from the public registries on 2026-12-20. When the project is
 | Server | Python, FastAPI | FastAPI 0.168.3 |
 | | SQLAlchemy, Alembic, psycopg | 2.1.10, 1.20.1, 3.3.10 |
 | | Pillow for images | 13.0.0 |
+| | PyAV for videos, which includes FFmpeg | 19.1.0 |
 | AI access | Official MCP Python SDK (`mcp`) | 2.4.0 |
 | Identity | Keycloak | 26.8.3 |
 | | oauth2-proxy | 7.15.6 |
@@ -224,6 +225,7 @@ When Didine uses an assistant, the results it requests leave the server and reac
 | `items` | id, user, type, group (nullable), title, note, search text, created, changed, deleted (nullable), revision |
 | `item_urls` | item, user, original address, hash of the normalised address; preview state, attempts and next attempt (lot 6) |
 | `item_images` | item, MIME type, size, width, height. The files carry the id of the item |
+| `item_videos` | item, MIME type, size, width, height, duration. Same folder and same file names as the images |
 | `removals` | user, kind, id, revision, removed at |
 | `library` | library epoch |
 
@@ -260,7 +262,7 @@ sequenceDiagram
   W->>L: Mark as sent
 ```
 
-1. A light, transparent screen receives the share (`text/plain`, `image/*`, one or several).
+1. A light, transparent screen receives the share (`text/plain`, `image/*`, `video/*`, one or several).
 2. Images are copied to private storage **before the screen closes**, because Android's permission to read them can end with it.
 3. If the local copy of the library has groups, the screen lists the Inbox, then the groups, and waits for one tap (SAVE-4). Without groups it goes on at once. Going back saves nothing, and a toast says so. The list comes from the phone, so it works offline too.
 4. The item is written to the local database with a UUID created on the phone, in the chosen group. It is now saved. A link already in the library moves to the chosen group; an image is sent first and its group just after, as for any change.
@@ -296,7 +298,17 @@ Images are not compared.
 | Original | Kept unchanged, so it may contain the photo's location; visible only to its owner |
 | Thumbnail | WebP, created by the server without metadata, with a limit on pixel count |
 
-### 7.4 Link previews
+### 7.4 Videos
+
+| Topic | Rule |
+|---|---|
+| Accepted | MP4, MOV and 3GP (served as `video/mp4`) and WebM, checked by content rather than file name |
+| Refused | Anything else, more than 100 MB, or a picture beyond 8K. The size leaves time for a slow phone: Android stops a background job after 10 minutes, and links wait behind the files |
+| Original | Kept and played unchanged. There is no conversion, which would load the server, so some browsers cannot play some videos, HEVC ones above all: a message then offers the download |
+| Playing | The server answers requests for a part of the file (`Range`), so a video starts before it is complete and can be moved through |
+| Thumbnail | One picture taken about one second in, made like the thumbnail of an image |
+
+### 7.5 Link previews
 
 The worker reads the page's title and preview image after the item is saved. It makes three attempts, one minute then half an hour apart, then gives up, and the item shows its address. An address it refuses is not tried again. Some sites block this kind of access, so missing previews are normal.
 
@@ -347,9 +359,10 @@ Routes start with `/api/v1` for the phone and `/webapi/v1` for the website, and 
 | `GET /items` | List, filter and search, by page |
 | `PUT /items/{id}` | Save a link; safe to repeat. The answer says whether it is new, already there or back from the Trash |
 | `PUT /items/{id}/image` | Save an image: the body of the request is the file itself; safe to repeat |
+| `PUT /items/{id}/video` | Save a video, in the same way |
 | `GET /items/{id}`, `PATCH /items/{id}` | Read one; change title, note or group, delete or restore |
 | `POST /items/batch` | Move, delete or restore several items |
-| `GET /items/{id}/image`, `/thumbnail` | Image files, for their owner only |
+| `GET /items/{id}/image`, `/video`, `/thumbnail` | Files, for their owner only |
 | `DELETE /trash` | Empty the Trash |
 | `GET /groups`, `POST /groups`, `PATCH` and `DELETE /groups/{id}` | Groups, with item counts |
 | `PUT /groups/order` | Reorder groups |
@@ -363,7 +376,7 @@ Every library query is restricted to the signed-in user. Another user's item ret
 
 ## 10. Security
 
-Identity is covered in section 4, AI access in section 5 and link previews in section 7.4.
+Identity is covered in section 4, AI access in section 5 and link previews in section 7.5.
 
 | Topic | Design |
 |---|---|
@@ -456,10 +469,10 @@ Database migrations run at start-up, after an automatic copy of the database.
 
 ### 13.3 Backup
 
-- A nightly script, `backup.sh`, dumps both databases, then copies the images, and keeps the last 14. Images never change: each is stored once for all the backups. Permanent removals are paused while it runs.
+- A nightly script, `backup.sh`, dumps both databases, then copies the images and videos, and keeps the last 14. These files never change: each is stored once for all the backups. Permanent removals are paused while it runs.
 - The Keycloak database is essential: without it, accounts get new identifiers and no longer match their libraries.
 - Backups must also be copied **to another machine**: a backup on the same disk does not protect against losing that disk. `.env` is kept separately, in a password manager.
-- The restore script, `restore.sh`, checks everything before touching anything, puts both databases and the images back, and changes the library epoch.
+- The restore script, `restore.sh`, checks everything before touching anything, puts both databases, the images and the videos back, and changes the library epoch.
 - Anything saved after the last backup is lost in a restore.
 
 ### 13.4 Scheduled jobs
@@ -516,7 +529,7 @@ The build order, with what each lot delivers and when it is finished, is in the 
 | Requirements | Section |
 |---|---|
 | SAVE-1 to SAVE-7 | 7.1 |
-| SAVE-8 | 7.4 |
+| SAVE-8 | 7.5 |
 | SAVE-9 | 7.2 |
 | SAVE-10 | 7.3, 9, 12 |
 | VIEW-1, VIEW-3 to VIEW-6 | 6, 9, 11, 12 |

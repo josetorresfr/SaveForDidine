@@ -98,8 +98,8 @@ class Sync(private val library: Library, private val api: Remote) {
                     .put("group_id", item.groupId).put("created_at", isoTime(item.createdAt))
                 accepted(item, api.send("PUT", "/items/${item.id}", body).getJSONObject("item"))
             } else {
-                val (file, mime) = readyImage(item)
-                val path = "/items/${item.id}/image?created_at=${isoTime(item.createdAt)}"
+                val (file, mime) = readyFile(item)
+                val path = "/items/${item.id}/${if (isVideo(mime)) "video" else "image"}?created_at=${isoTime(item.createdAt)}"
                 accepted(item, api.upload(path, file, mime).getJSONObject("item"))
             }
         } catch (e: ApiError) {
@@ -108,8 +108,8 @@ class Sync(private val library: Library, private val api: Remote) {
                 e.status == 410 || (e.status == 404 && item.waiting == Waiting.CHANGED) -> library.remove(item.id)
                 else -> refused(item, e.code ?: "REFUSED")
             }
-        } catch (_: NotAnImage) {
-            refused(item, "IMAGE_NOT_ACCEPTED")
+        } catch (_: NotAccepted) {
+            refused(item, "NOT_ACCEPTED")
         }
     }
 
@@ -138,11 +138,11 @@ class Sync(private val library: Library, private val api: Remote) {
         items.get(item.id)?.let { items.put(it.copy(problem = code)) }
     }
 
-    private fun readyImage(item: Item): Pair<File, String> {
+    private fun readyFile(item: Item): Pair<File, String> {
         val file = library.image(item.id)
-        if (!file.exists()) throw NotAnImage()
+        if (!file.exists()) throw NotAccepted()
         // Read again: the conversion may have ended just before the application was stopped
-        val mime = imageType(file.inputStream().use { head(it) }) ?: throw NotAnImage()
+        val mime = typeOf(file.inputStream().use { head(it) }) ?: throw NotAccepted()
         if (mime != HEIC) return file to mime
         val partial = library.image("${item.id}.part")
         val bitmap = try {
@@ -154,7 +154,7 @@ class Sync(private val library: Library, private val api: Remote) {
                 }
             }
         } catch (_: IOException) {
-            throw NotAnImage()
+            throw NotAccepted()
         }
         try {
             partial.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }

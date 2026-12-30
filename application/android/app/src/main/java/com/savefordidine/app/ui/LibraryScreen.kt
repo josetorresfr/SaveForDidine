@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,6 +94,7 @@ import com.savefordidine.app.Item
 import com.savefordidine.app.LibraryViewModel
 import com.savefordidine.app.R
 import com.savefordidine.app.Waiting
+import com.savefordidine.app.isVideo
 import com.savefordidine.app.openLink
 import com.savefordidine.app.readable
 import com.savefordidine.app.shareItems
@@ -108,10 +112,10 @@ fun dateOf(ms: Long): String {
     return Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(format)
 }
 
-/** The title, or the address without its technical parts, or "Image of <date>". */
+/** The title, or the address without its technical parts, or "Image of <date>", "Video of <date>". */
 @Composable
 fun nameOf(item: Item): String =
-    item.title ?: item.url?.let(::readable) ?: stringResource(R.string.image_of, dateOf(item.createdAt))
+    item.title ?: item.url?.let(::readable) ?: stringResource(if (item.isVideo) R.string.video_of else R.string.image_of, dateOf(item.createdAt))
 
 private fun siteOf(item: Item) = item.url?.let { readable(it).substringBefore('/') }
 
@@ -128,7 +132,7 @@ fun LibraryScreen(
     server: String,
     onAccount: () -> Unit,
     onGroups: () -> Unit,
-    onImage: (Item) -> Unit,
+    onFile: (Item) -> Unit,
 ) {
     val look = LocalLook.current
     val context = LocalContext.current
@@ -233,7 +237,7 @@ fun LibraryScreen(
                     if (filter.group == null) names[item.groupId] else null,
                     item.id in library.chosen,
                     selecting,
-                    onOpen = { if (item.url != null) openLink(context, item.url) else onImage(item) },
+                    onOpen = { if (item.url != null) openLink(context, item.url) else onFile(item) },
                     onSelect = { library.select(item.id) },
                     onMove = if (filter.trash) null else ({ moving = item.id }),
                     onEdit = if (filter.trash) null else ({ editing = item.id }),
@@ -279,7 +283,7 @@ fun LibraryScreen(
         }
     }
     when (asking) {
-        "add" -> AddDialog(onLink = library::addLink, onImages = library::addImages) { asking = null }
+        "add" -> AddDialog(onLink = library::addLink, onFiles = library::addFiles) { asking = null }
         "move" -> MoveDialog(
             library.chosen.size, groups, library.busy,
             onMove = { group ->
@@ -449,8 +453,9 @@ private fun Header(
                 }
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for ((type, name) in listOf(null to R.string.type_all, "url" to R.string.type_url, "image" to R.string.type_image)) {
+            // Scrolls when large text makes the four choices wider than the screen
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+                for ((type, name) in listOf(null to R.string.type_all, "url" to R.string.type_url, "image" to R.string.type_image, "video" to R.string.type_video)) {
                     val current = filter.type == type
                     Surface(
                         { onShow(filter.copy(type = type)) },
@@ -546,7 +551,7 @@ private fun ItemCard(
         item.waiting != Waiting.NO -> stringResource(R.string.waiting)
         else -> null
     }
-    val details = listOfNotNull(site ?: stringResource(R.string.image), group, dateOf(item.createdAt), state)
+    val details = listOfNotNull(site ?: stringResource(if (item.isVideo) R.string.video else R.string.image), group, dateOf(item.createdAt), state)
         .joinToString(" · ")
     val chosen = stringResource(R.string.item_selected)
     val open = stringResource(R.string.open)
@@ -571,6 +576,7 @@ private fun ItemCard(
             Picture("${item.id}/$has", site?.take(1)?.uppercase().orEmpty(), Modifier.fillMaxSize()) {
                 if (has) runCatching { app.picture(item, whole = false) }.getOrNull() else null
             }
+            if (item.isVideo) PlayMark(Modifier.align(Alignment.Center))
             if (selecting) Check(selected, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
     }
@@ -633,6 +639,11 @@ private fun ItemCard(
         }
     }
 }
+
+@Composable
+private fun PlayMark(modifier: Modifier) = Surface(
+    modifier.size(40.dp), shape = CircleShape, color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White,
+) { Icon(painterResource(R.drawable.ic_play), null, Modifier.padding(10.dp)) }
 
 /** Not shown by colour alone: a tick. */
 @Composable

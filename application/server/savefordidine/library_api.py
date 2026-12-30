@@ -3,7 +3,7 @@
 import base64
 import binascii
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 from sqlalchemy import func, select, tuple_
 from starlette.concurrency import run_in_threadpool
 
-from . import images, library
+from . import images, library, videos
 from .db import Group, Item, Library, Removal
 from .deps import ChangingUser, Claims, CurrentUser, Db
 from .errors import ApiError
@@ -45,6 +45,11 @@ class ImageOut(BaseModel):
     height: int
 
 
+class VideoOut(ImageOut):
+    #: in seconds
+    duration: float
+
+
 class ItemOut(BaseModel):
     id: uuid.UUID
     type: str
@@ -53,6 +58,7 @@ class ItemOut(BaseModel):
     group_id: uuid.UUID | None
     url: str | None
     image: ImageOut | None
+    video: VideoOut | None
     #: a small picture can be shown
     thumbnail: bool
     created_at: datetime
@@ -70,7 +76,8 @@ class ItemOut(BaseModel):
             group_id=item.group_id,
             url=item.link and item.link.address,
             image=item.image and ImageOut.model_validate(item.image),
-            thumbnail=item.image is not None or bool(item.link and item.link.picture),
+            video=item.video and VideoOut.model_validate(item.video),
+            thumbnail=bool(item.image or item.video or (item.link and item.link.picture)),
             created_at=item.created_at,
             changed_at=item.changed_at,
             deleted_at=item.deleted_at,
@@ -266,44 +273,66 @@ def patch_item(id: uuid.UUID, body: ItemPatch, db: Db, user: ChangingUser, clock
     return ItemOut.of(item)
 
 
-async def received(request: Request, _: Claims) -> AsyncIterator[Path]:
-    """The body of the request, in a temporary file."""
-    path, size = images.temporary(), 0
+def received(limit: int, too_big: str) -> Callable[[Request, Claims], AsyncIterator[Path]]:
+    async def body(request: Request, _: Claims) -> AsyncIterator[Path]:
+        """The body of the request, in a temporary file."""
+        path, size = images.temporary(), 0
+        try:
+            with path.open("wb") as file:
+                async for part in request.stream():
+                    size += len(part)
+                    if size > limit:
+                        raise ApiError(413, too_big)
+                    await run_in_threadpool(file.write, part)
+            yield path
+        finally:
+            path.unlink(missing_ok=True)
+
+    return body
+
+
+def _save(
+    db: Db, user: CurrentUser, id: uuid.UUID, file: Path, read: Callable, add: Callable, when: datetime
+) -> Saved:
+    small = images.temporary()
     try:
-        with path.open("wb") as file:
-            async for part in request.stream():
-                size += len(part)
-                if size > images.MAX_BYTES:
-                    raise ApiError(413, "IMAGE_TOO_BIG")
-                await run_in_threadpool(file.write, part)
-        yield path
+        if item := library.already_sent(db, user, id):
+            return Saved(outcome="exists", item=ItemOut.of(item))
+        details = read(file, small)
+        db.refresh(user, with_for_update=True)
+        if item := library.already_sent(db, user, id):  # sent twice at the same time
+            return Saved(outcome="exists", item=ItemOut.of(item))
+        item = add(db, user, id, details, when)
+        images.keep(file, small, id)
+        return Saved(outcome="created", item=ItemOut.of(item))
     finally:
-        path.unlink(missing_ok=True)
+        small.unlink(missing_ok=True)
 
 
 @router.put("/items/{id}/image")
 def put_image(
     id: uuid.UUID,
     clock: ClientClock,  # before the file: receiving it can take a long time
-    file: Annotated[Path, Depends(received)],
+    file: Annotated[Path, Depends(received(images.MAX_BYTES, "IMAGE_TOO_BIG"))],
     db: Db,
     user: CurrentUser,
     created_at: AwareDatetime | None = None,
 ) -> Saved:
     """Saves an image: the body is the file itself. Safe to repeat with the same id."""
-    small = images.temporary()
-    try:
-        if item := library.already_sent(db, user, id):
-            return Saved(outcome="exists", item=ItemOut.of(item))
-        details = images.read(file, small)
-        db.refresh(user, with_for_update=True)
-        if item := library.already_sent(db, user, id):  # sent twice at the same time
-            return Saved(outcome="exists", item=ItemOut.of(item))
-        item = library.add_image(db, user, id, details, clock(created_at))
-        images.keep(file, small, id)
-        return Saved(outcome="created", item=ItemOut.of(item))
-    finally:
-        small.unlink(missing_ok=True)
+    return _save(db, user, id, file, images.read, library.add_image, clock(created_at))
+
+
+@router.put("/items/{id}/video")
+def put_video(
+    id: uuid.UUID,
+    clock: ClientClock,
+    file: Annotated[Path, Depends(received(videos.MAX_BYTES, "VIDEO_TOO_BIG"))],
+    db: Db,
+    user: CurrentUser,
+    created_at: AwareDatetime | None = None,
+) -> Saved:
+    """Saves a video, in the same way as an image."""
+    return _save(db, user, id, file, videos.read, library.add_video, clock(created_at))
 
 
 def _file(request: Request, path: Path, mime: str) -> Response:
@@ -329,6 +358,15 @@ def get_image(id: uuid.UUID, request: Request, db: Db, user: CurrentUser) -> Res
     if item.image is None:
         raise ApiError(404, "NOT_FOUND")
     return _file(request, images.original(id), item.image.mime)
+
+
+@router.get("/items/{id}/video", response_class=FileResponse)
+def get_video(id: uuid.UUID, request: Request, db: Db, user: CurrentUser) -> Response:
+    """Answers requests for a part of the file (Range), so a player can jump ahead."""
+    item = library.get_item(db, user, id)
+    if item.video is None:
+        raise ApiError(404, "NOT_FOUND")
+    return _file(request, images.original(id), item.video.mime)
 
 
 @router.get("/items/{id}/thumbnail", response_class=FileResponse)

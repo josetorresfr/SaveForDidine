@@ -1,9 +1,9 @@
 {
-  "version_code": 6,
-  "version_name": "0.6",
-  "sha256": "48e056444e79578e47c4c068554a8398619421b16eeaa4da6108aed1a0ec98b2",
+  "version_code": 7,
+  "version_name": "0.7",
+  "sha256": "6cbb6ba54ee5010b8e9aca40a21ce15620a5c408c6787ac02b227dede569262d",
   "notes": {
-    "fr": "Choix du groupe lors du partage, bouton Déplacer sur chaque élément",
-    "en": "Choose a group when sharing, Move button on every item"
+    "fr": "Partage et lecture de vidéos, jusqu'à 100 Mo",
+    "en": "Share and play videos, up to 100 MB"
   }
 }

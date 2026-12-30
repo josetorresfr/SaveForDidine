@@ -262,7 +262,7 @@ A third environment would be too much for two users. Before each update, the pro
 
 ## 9. After version 1
 
-In no particular order: AI chat search, other formats (PDF, video, notes), browser extension, sub-groups (GROUP-7), sharing between accounts.
+In no particular order: AI chat search, other formats (PDF, notes), browser extension, sub-groups (GROUP-7), sharing between accounts.
 
 ## 10. Progress
 

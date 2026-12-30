@@ -10,7 +10,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from .db import Group, Item, ItemImage, ItemUrl, Removal, User
+from . import videos
+from .db import Group, Item, ItemImage, ItemUrl, ItemVideo, Removal, User
 from .errors import ApiError
 from .images import Details
 from .text import address_key, plain
@@ -102,6 +103,13 @@ def refreshed(user: User, item: Item) -> None:
 
 def add_image(db: Session, user: User, id: uuid.UUID, details: Details, created_at: datetime) -> Item:
     item = Item(id=id, user_id=user.id, type="image", image=ItemImage(**vars(details)), created_at=created_at)
+    touch(user, item, created_at)
+    db.add(item)
+    return item
+
+
+def add_video(db: Session, user: User, id: uuid.UUID, details: videos.Details, created_at: datetime) -> Item:
+    item = Item(id=id, user_id=user.id, type="video", video=ItemVideo(**vars(details)), created_at=created_at)
     touch(user, item, created_at)
     db.add(item)
     return item

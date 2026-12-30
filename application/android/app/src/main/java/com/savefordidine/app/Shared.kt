@@ -5,6 +5,7 @@ import java.io.InputStream
 
 const val HEIC = "image/heic"
 const val MAX_IMAGE_BYTES = 20L * 1024 * 1024
+const val MAX_VIDEO_BYTES = 100L * 1024 * 1024
 
 data class SharedLink(val url: String, val note: String?)
 
@@ -21,8 +22,8 @@ fun findLink(text: String): SharedLink? {
     return SharedLink(url, note.takeIf { words -> words.any { it.isLetterOrDigit() } })
 }
 
-/** The type of an image, read from its first bytes: the sender's word is not enough. */
-fun imageType(head: ByteArray): String? {
+/** The type of an image or a video, read from its first bytes: the sender's word is not enough. */
+fun typeOf(head: ByteArray): String? {
     fun at(offset: Int, text: String) =
         head.size >= offset + text.length && text.indices.all { head[offset + it] == text[it].code.toByte() }
     return when {
@@ -31,7 +32,10 @@ fun imageType(head: ByteArray): String? {
         at(0, "GIF8") -> "image/gif"
         at(0, "RIFF") && at(8, "WEBP") -> "image/webp"
         at(4, "ftypavif") || at(4, "ftypavis") -> "image/avif"
-        at(4, "ftyphei") || at(4, "ftyphev") || at(4, "ftypmif1") -> HEIC
+        at(4, "ftyphei") || at(4, "ftyphev") || at(4, "ftypmif1") || at(4, "ftypmsf1") -> HEIC
+        at(4, "ftypM4A") || at(4, "ftypM4B") -> null // sound only
+        at(4, "ftyp") -> "video/mp4" // MOV and 3GP too, as on the server
+        at(0, "\u001A\u0045\u00DF\u00A3") -> "video/webm" // the server refuses the other Matroska files
         else -> null
     }
 }
@@ -50,11 +54,14 @@ fun head(from: InputStream): ByteArray {
     return bytes.copyOf(filled)
 }
 
-/** Copies an image to the disk and returns its type. */
-fun copyImage(from: InputStream, to: File): String {
+fun isVideo(mime: String?) = mime?.startsWith("video/") == true
+
+/** Copies an image or a video to the disk and returns its type. */
+fun copyFile(from: InputStream, to: File): String {
     to.outputStream().use { out ->
         val first = head(from)
-        val type = imageType(first) ?: throw NotAnImage()
+        val type = typeOf(first) ?: throw NotAccepted()
+        val limit = if (isVideo(type)) MAX_VIDEO_BYTES else MAX_IMAGE_BYTES
         out.write(first)
         var total = first.size.toLong()
         val buffer = ByteArray(64 * 1024)
@@ -62,7 +69,7 @@ fun copyImage(from: InputStream, to: File): String {
             val n = from.read(buffer)
             if (n < 0) break
             total += n
-            if (total > MAX_IMAGE_BYTES) throw ImageTooBig()
+            if (total > limit) throw TooBig()
             out.write(buffer, 0, n)
         }
         out.fd.sync()

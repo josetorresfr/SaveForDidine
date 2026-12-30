@@ -1,7 +1,10 @@
 package com.savefordidine.app.ui
 
 import android.graphics.ImageDecoder
+import android.media.ThumbnailUtils
 import android.util.LruCache
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,6 +36,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.savefordidine.app.head
+import com.savefordidine.app.isVideo
+import com.savefordidine.app.typeOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -44,9 +51,11 @@ private val decoded = object : LruCache<String, ImageBitmap>((Runtime.getRuntime
     override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
 }
 
-/** Null when the file is not an image, or cannot be read. */
+/** Null when the file is neither an image nor a video, or cannot be read. A video not sent yet gives one of its pictures. */
 private suspend fun decode(file: File, shortSide: Int): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
+        val video = isVideo(file.inputStream().use { typeOf(head(it)) })
+        if (video) return@runCatching ThumbnailUtils.createVideoThumbnail(file, android.util.Size(640, 640), null).asImageBitmap()
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.setTargetSampleSize(max(1, min(info.size.width, info.size.height) / shortSide))
         }.asImageBitmap()
@@ -65,6 +74,28 @@ fun Picture(key: String, letter: String, modifier: Modifier = Modifier, file: su
             null -> Text(letter, color = look.ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             else -> Image(found, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+    }
+}
+
+/** Android's own player: a touch shows its buttons. [onError] when the phone cannot read this video. */
+@Composable
+fun VideoPlayer(file: File, description: String, onError: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier, Alignment.Center) {
+        AndroidView(
+            { context ->
+                VideoView(context).apply {
+                    contentDescription = description
+                    setMediaController(MediaController(context).also { it.setAnchorView(this) })
+                    setOnErrorListener { _, _, _ ->
+                        onError()
+                        true
+                    }
+                    setVideoPath(file.path)
+                    start()
+                }
+            },
+            onRelease = { it.stopPlayback() },
+        )
     }
 }
 

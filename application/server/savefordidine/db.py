@@ -92,6 +92,20 @@ class ItemImage(Base):
     height: Mapped[int]
 
 
+class ItemVideo(Base):
+    """The files are named and stored like those of images."""
+
+    __tablename__ = "item_videos"
+
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), primary_key=True)
+    mime: Mapped[str]
+    size: Mapped[int]
+    width: Mapped[int]
+    height: Mapped[int]
+    #: in seconds
+    duration: Mapped[float]
+
+
 class Item(Base):
     """What every type has in common. Each type keeps its own details in its own table."""
 
@@ -126,6 +140,7 @@ class Item(Base):
 
     link: Mapped[ItemUrl | None] = relationship(lazy="joined", passive_deletes=True)
     image: Mapped[ItemImage | None] = relationship(lazy="joined", passive_deletes=True)
+    video: Mapped[ItemVideo | None] = relationship(lazy="joined", passive_deletes=True)
 
 
 class Removal(Base):
