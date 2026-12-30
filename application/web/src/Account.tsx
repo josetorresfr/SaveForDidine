@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Smartphone } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { changePassword, getAccount, saveNames, type Account, type Me } from "./api";
 import { Preferences } from "./Preferences";
-import { card, Field, link, primary, Problem, secondary } from "./ui";
+import { card, Field, link, PlayLogo, primary, Problem, secondary } from "./ui";
 
 const form = `flex flex-col items-start gap-4 ${card}`;
 
@@ -121,7 +121,7 @@ export function AccountPage({ me }: { me: Me }) {
         <h2 className="text-xl font-semibold">{t("download_application")}</h2>
         <p className="max-w-prose">{t("download_intro")}</p>
         <Link to="/download" className={secondary}>
-          <Smartphone aria-hidden size={20} />
+          <PlayLogo />
           {t("download_title")}
         </Link>
       </section>

@@ -77,4 +77,4 @@ All three are under the SIL Open Font License and served by our own server: no r
 
 ## Components
 
-Native elements first (`<dialog>`, `<select>`, checkboxes), styled with the roles above, and Lucide icons. shadcn/ui and Motion, recommended at first, are not used: the few components needed are simpler without them.
+Native elements first (`<dialog>`, `<select>`, checkboxes), styled with the roles above, and Lucide icons, except the Google Play logo on the buttons that lead to the Android application. shadcn/ui and Motion, recommended at first, are not used: the few components needed are simpler without them.

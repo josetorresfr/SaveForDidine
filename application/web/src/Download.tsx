@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError, getVersion } from "./api";
 import type { Language } from "./i18n";
-import { card, link, primary, Problem } from "./ui";
+import { card, link, PlayLogo, primary, Problem } from "./ui";
 
 /** The Android application and how to install it (APK-1, APK-2). Only signed-in people reach this page. */
 export function DownloadPage() {
@@ -35,7 +35,8 @@ export function DownloadPage() {
               <p className="max-w-prose">{version.data.notes[i18n.language as Language]}</p>
             )}
             <a href="/webapi/v1/app/apk" className={primary} download>
-              <Download aria-hidden size={20} />
+              {/* on white: its red would be lost on the raspberry button */}
+              <PlayLogo className="rounded-sm bg-white p-0.5" />
               {t("download_button", { size: megabytes(version.data.size) })}
             </a>
             <p className="text-sm break-all text-muted">
